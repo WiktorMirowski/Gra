@@ -206,14 +206,14 @@
       aspect-ratio: 1;
       border: 1px solid rgba(255,255,255,.12);
       border-radius: 14px;
-      color: var(--cyan);
       background: rgba(255,255,255,.045);
       font-size: 38px;
       font-weight: 600;
       cursor: pointer;
     }
+    .ttt-cell.x-mark { color: var(--cyan); text-shadow: 0 0 16px rgba(102,242,227,.45); }
+    .ttt-cell.o-mark { color: var(--violet); text-shadow: 0 0 16px rgba(173,138,255,.45); }
     .ttt-cell:hover:empty { background: rgba(102,242,227,.09); }
-    .ttt-cell:nth-child(odd) { color: var(--violet); }
 
     .snake-board {
       display: grid;
@@ -275,7 +275,10 @@
     .boss-sprite { position: absolute; top: 66px; left: 50%; transform: translateX(-50%); color: #ff76a0; font-size: 52px; text-shadow: 0 0 28px rgba(255,76,150,.75); }
     .boss-bolt { position: absolute; width: 8px; height: 17px; border-radius: 50%; background: #ff648b; box-shadow: 0 0 12px #ff648b; }
     .laser { position: absolute; bottom: 32px; width: 5px; height: 38px; border-radius: 9px; background: var(--cyan); box-shadow: 0 0 12px var(--cyan); }
-    .pilot { position: absolute; bottom: 9px; transform: translateX(-50%); color: var(--cyan); font-size: 29px; filter: drop-shadow(0 0 9px var(--cyan)); }
+    .pilot { position: absolute; bottom: 7px; width: 35px; height: 45px; transform: translateX(-50%); filter: drop-shadow(0 0 9px var(--cyan)); }
+    .player-health { margin-top: 7px; }
+    .player-health .boss-health-label { color: var(--cyan); }
+    .player-health .boss-health-fill { background: linear-gradient(90deg, #39d9c8, #b2fff3); }
     .boss-hint { color: var(--muted); font-size: 11px; text-align: center; }
 
     .welcome-icon, .win-icon { margin: 3px 0 12px; color: var(--cyan); font-size: 43px; filter: drop-shadow(0 0 20px rgba(102,242,227,.42)); }
@@ -445,7 +448,9 @@
       function renderTicTacToe() {
         let board = Array(9).fill("");
         let busy = false;
-        const content = `<div class="modal-kicker">Wyzwanie 01 · strategia</div><h1 id="modal-title">Kółko i krzyżyk</h1><p class="modal-copy">Pokonaj komputer. Ty zaczynasz jako ✕.</p><div class="ttt-board" id="ttt-board"></div><div class="game-info" id="game-info">Twój ruch · ✕</div><div class="center"><button class="secondary-btn" id="reset-ttt">Zagraj ponownie</button></div>`;
+        let drawStreak = 0;
+        let turnTimer;
+        const content = `<div class="modal-kicker">Wyzwanie 01 · strategia</div><h1 id="modal-title">Kółko i krzyżyk</h1><p class="modal-copy">Pokonaj komputer albo zremisuj trzy razy z rzędu. Ty zaczynasz jako ✕.</p><div class="ttt-board" id="ttt-board"></div><div class="game-info" id="game-info">Twój ruch · ✕</div><div class="center"><button class="secondary-btn" id="reset-ttt">Zagraj ponownie</button></div>`;
         setModal(content);
         const boardEl = document.getElementById("ttt-board");
         function outcome(b) {
@@ -458,7 +463,7 @@
           boardEl.innerHTML = "";
           board.forEach((value, i) => {
             const cell = document.createElement("button");
-            cell.className = "ttt-cell";
+            cell.className = `ttt-cell${value === "✕" ? " x-mark" : value === "○" ? " o-mark" : ""}`;
             cell.textContent = value;
             cell.setAttribute("aria-label", value ? `Pole ${i + 1}: ${value}` : `Puste pole ${i + 1}`);
             cell.disabled = Boolean(value) || busy || Boolean(outcome(board));
@@ -470,7 +475,7 @@
               if (result) return finish(result);
               busy = true;
               document.getElementById("game-info").textContent = "Komputer myśli…";
-              setTimeout(() => {
+              turnTimer = setTimeout(() => {
                 const winningMove = findWinningMove(board, "○");
                 const blockingMove = findWinningMove(board, "✕");
                 let move = winningMove ?? blockingMove;
@@ -499,10 +504,33 @@
         }
         function finish(result) {
           const info = document.getElementById("game-info");
-          info.textContent = result === "✕" ? "Wygrana! Strażnik uznaje twoje umiejętności." : result === "draw" ? "Remis! Strażnik akceptuje twoją wytrwałość." : "Tym razem wygrał strażnik. Spróbuj jeszcze raz!";
-          if (result === "✕" || result === "draw") setTimeout(completePlanet, 850);
+          const resetButton = document.getElementById("reset-ttt");
+          if (result === "✕") {
+            info.textContent = "Wygrana! Strażnik uznaje twoje umiejętności.";
+            setTimeout(completePlanet, 850);
+          } else if (result === "draw") {
+            drawStreak++;
+            if (drawStreak >= 3) {
+              info.textContent = "Trzy remisy z rzędu! Strażnik przepuszcza cię dalej.";
+              setTimeout(completePlanet, 850);
+            } else {
+              info.textContent = `Remis ${drawStreak} / 3. Zagraj ponownie, by utrzymać serię remisów.`;
+              resetButton.textContent = `Remis ${drawStreak}/3 — zagraj ponownie`;
+            }
+          } else {
+            drawStreak = 0;
+            info.textContent = "Tym razem wygrał strażnik. Seria remisów przerwana — spróbuj jeszcze raz!";
+            resetButton.textContent = "Spróbuj ponownie";
+          }
         }
-        document.getElementById("reset-ttt").addEventListener("click", () => { board = Array(9).fill(""); busy = false; draw(); document.getElementById("game-info").textContent = "Twój ruch · ✕"; });
+        document.getElementById("reset-ttt").addEventListener("click", () => {
+          clearTimeout(turnTimer);
+          board = Array(9).fill("");
+          busy = false;
+          draw();
+          document.getElementById("game-info").textContent = `Twój ruch · ✕${drawStreak ? ` · remisy ${drawStreak}/3` : ""}`;
+          document.getElementById("reset-ttt").textContent = "Zagraj ponownie";
+        });
         draw();
       }
       function renderSnake() {
@@ -654,11 +682,11 @@
       }
 
       function startBoss() {
-        const content = `<div class="modal-kicker">Ostatnie starcie · nieznany obiekt</div><h1 id="modal-title">Strażnik pustki</h1><p class="modal-copy">To on rozbił mapę. Unikaj jego pocisków i odpowiedz ogniem!</p><div class="boss-arena" id="boss-arena"><div class="boss-health"><div class="boss-health-label"><span>STRAŻNIK PUSTKI</span><span id="boss-percent">100%</span></div><div class="boss-health-track"><div class="boss-health-fill" id="boss-health-fill"></div></div></div><div class="boss-sprite">✹</div><div class="pilot" id="pilot">▲</div></div><div class="boss-hint">← → / A D poruszaj się &nbsp;·&nbsp; SPACJA strzelaj</div><div class="game-info" id="boss-info">Pokonaj bossa i ocal galaktykę.</div>`;
+        const content = `<div class="modal-kicker">Ostatnie starcie · nieznany obiekt</div><h1 id="modal-title">Strażnik pustki</h1><p class="modal-copy">To on rozbił mapę. Unikaj jego salw, śledź jego ruchy i odpowiedz ogniem!</p><div class="boss-arena" id="boss-arena"><div class="boss-health"><div class="boss-health-label"><span>STRAŻNIK PUSTKI</span><span id="boss-percent">100%</span></div><div class="boss-health-track"><div class="boss-health-fill" id="boss-health-fill"></div></div><div class="player-health"><div class="boss-health-label"><span>OSŁONY TWOJEGO STATKU</span><span id="player-percent">100%</span></div><div class="boss-health-track"><div class="boss-health-fill" id="player-health-fill"></div></div></div></div><div class="boss-sprite">✹</div><div class="pilot" id="pilot"><svg viewBox="0 0 52 64" aria-label="Statek kosmiczny"><path d="M26 3 34 22 49 34 39 38 36 52 26 47 16 52 13 38 3 34 18 22Z" fill="#b9fff4" stroke="#66f2e3" stroke-width="2"/><path d="M26 9 30 27 26 33 22 27Z" fill="#7488ff"/><path d="M18 45 13 55 21 51M34 45 39 55 31 51" fill="#7694ff"/><path d="M21 53 26 61 31 53" fill="#ffb366"/></svg></div></div><div class="boss-hint">← → / A D poruszaj się &nbsp;·&nbsp; SPACJA strzelaj</div><div class="game-info" id="boss-info">Unikaj potrójnych salw i zniszcz statek strażnika.</div>`;
         setModal(content, true);
         const arena = document.getElementById("boss-arena");
         const pilot = document.getElementById("pilot");
-        let hp = 100, x = 50, bossDirection = 1, shots = [], bolts = [], fireCooldown = 0, tick = 0;
+        let bossHp = 160, playerHp = 5, x = 50, bossDirection = 1, shots = [], bolts = [], fireCooldown = 0, tick = 0;
         function spawnShot() {
           const el = document.createElement("i"); el.className = "laser"; el.style.left = `${x}%`; arena.appendChild(el); shots.push({el, y: arena.clientHeight - 47});
         }
@@ -671,36 +699,56 @@
           fireCooldown--;
           const boss = arena.querySelector(".boss-sprite");
           const bx = Number.parseFloat(boss.style.left) || 50;
-          const nextBossX = Math.max(15, Math.min(85, bx + bossDirection * .32));
+          const nextBossX = Math.max(15, Math.min(85, bx + bossDirection * .48));
           boss.style.left = `${nextBossX}%`;
           if (nextBossX >= 85 || nextBossX <= 15) bossDirection *= -1;
-          if (tick % 52 === 0) {
-            const el = document.createElement("i"); el.className = "boss-bolt";
-            const startX = Number.parseFloat(boss.style.left) + (Math.random() * 12 - 6);
-            el.style.left = `${startX}%`; el.style.top = "125px"; arena.appendChild(el); bolts.push({el, y: 125, x: startX});
+          if (tick % 38 === 0) {
+            const centerX = Number.parseFloat(boss.style.left);
+            for (const spread of [-1, 0, 1]) {
+              const startX = Math.max(5, Math.min(95, centerX + spread * 4));
+              const el = document.createElement("i"); el.className = "boss-bolt";
+              el.style.left = `${startX}%`; el.style.top = "125px"; arena.appendChild(el);
+              bolts.push({el, y: 125, x: startX, vx: spread * .42});
+            }
           }
           const pilotX = x / 100 * arena.clientWidth;
           shots = shots.filter(shot => {
             shot.y -= 8; shot.el.style.bottom = `${arena.clientHeight - shot.y}px`;
             const bossX = (Number.parseFloat(boss.style.left) || 50) / 100 * arena.clientWidth;
             if (shot.y < 113 && Math.abs(shot.el.offsetLeft - bossX) < 52) {
-              hp = Math.max(0, hp - 5); shot.el.remove();
-              document.getElementById("boss-health-fill").style.width = `${hp}%`;
-              document.getElementById("boss-percent").textContent = `${hp}%`;
-              if (hp === 0) { winBoss(); return false; }
+              bossHp = Math.max(0, bossHp - 5); shot.el.remove();
+              const percent = Math.ceil(bossHp / 160 * 100);
+              document.getElementById("boss-health-fill").style.width = `${percent}%`;
+              document.getElementById("boss-percent").textContent = `${percent}%`;
+              if (bossHp === 0) { winBoss(); return false; }
               return false;
             }
             if (shot.y < 20) { shot.el.remove(); return false; }
             return true;
           });
           bolts = bolts.filter(bolt => {
-            bolt.y += 3.5; bolt.el.style.top = `${bolt.y}px`;
-            if (bolt.y > arena.clientHeight - 25 && Math.abs(bolt.x / 100 * arena.clientWidth - pilotX) < 22) {
-              hp = Math.max(0, hp - 1);
-              document.getElementById("boss-health-fill").style.width = `${hp}%`;
-              document.getElementById("boss-percent").textContent = `${hp}%`;
+            if (playerHp === 0) {
               bolt.el.remove();
-              if (hp === 0) { loseBoss(); return false; }
+              return false;
+            }
+            bolt.y += 4.2;
+            bolt.x += bolt.vx;
+            bolt.el.style.left = `${bolt.x}%`; bolt.el.style.top = `${bolt.y}px`;
+            const pilotTop = arena.clientHeight - pilot.offsetHeight - 7;
+            const pilotBottom = arena.clientHeight - 7;
+            const boltLeft = bolt.x / 100 * arena.clientWidth - bolt.el.offsetWidth / 2;
+            const pilotLeft = pilotX - pilot.offsetWidth / 2;
+            const hitPilot = bolt.y + bolt.el.offsetHeight >= pilotTop
+              && bolt.y <= pilotBottom
+              && boltLeft < pilotLeft + pilot.offsetWidth
+              && boltLeft + bolt.el.offsetWidth > pilotLeft;
+            if (hitPilot) {
+              playerHp = Math.max(0, playerHp - 1);
+              const percent = playerHp * 20;
+              document.getElementById("player-health-fill").style.width = `${percent}%`;
+              document.getElementById("player-percent").textContent = `${percent}%`;
+              bolt.el.remove();
+              if (playerHp === 0) { loseBoss(); return false; }
               return false;
             }
             if (bolt.y > arena.clientHeight) { bolt.el.remove(); return false; }
@@ -787,13 +835,26 @@
         }
         ctx.save(); ctx.translate(ship.x, ship.y); ctx.rotate(ship.angle);
         if (keys.has("Shift")) {
-          ctx.beginPath(); ctx.moveTo(-17, -5); ctx.lineTo(-34 - Math.random() * 10, 0); ctx.lineTo(-17, 5);
-          ctx.fillStyle = Math.random() > .5 ? "#ffb366" : "#66f2e3"; ctx.shadowColor = "#ff914d"; ctx.shadowBlur = 15; ctx.fill();
+          const flameLength = 12 + Math.random() * 12;
+          ctx.beginPath(); ctx.moveTo(-15, -5); ctx.lineTo(-flameLength - 15, 0); ctx.lineTo(-15, 5);
+          ctx.fillStyle = "#ffb366"; ctx.shadowColor = "#ff914d"; ctx.shadowBlur = 15; ctx.fill();
         }
-        ctx.shadowColor = "#66f2e3"; ctx.shadowBlur = 18;
-        ctx.beginPath(); ctx.moveTo(19, 0); ctx.lineTo(-14, -11); ctx.lineTo(-9, 0); ctx.lineTo(-14, 11); ctx.closePath();
-        ctx.fillStyle = "#d9fff9"; ctx.fill(); ctx.shadowBlur = 0;
-        ctx.beginPath(); ctx.moveTo(4, 0); ctx.lineTo(-7, -4); ctx.lineTo(-5, 0); ctx.closePath(); ctx.fillStyle = "#7488ff"; ctx.fill();
+        ctx.shadowBlur = 0;
+        const wingGradient = ctx.createLinearGradient(4, -18, -12, 0);
+        wingGradient.addColorStop(0, "#7293cb"); wingGradient.addColorStop(1, "#273b66");
+        ctx.beginPath(); ctx.moveTo(5, -6); ctx.lineTo(0, -17); ctx.lineTo(-11, -16); ctx.lineTo(-15, -5); ctx.closePath();
+        ctx.fillStyle = wingGradient; ctx.fill(); ctx.strokeStyle = "#9cece9"; ctx.lineWidth = 1; ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(5, 6); ctx.lineTo(0, 17); ctx.lineTo(-11, 16); ctx.lineTo(-15, 5); ctx.closePath();
+        ctx.fillStyle = wingGradient; ctx.fill(); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(19, 0); ctx.lineTo(11, -4); ctx.lineTo(-9, -5); ctx.lineTo(-17, -3); ctx.lineTo(-18, 0); ctx.lineTo(-17, 3); ctx.lineTo(-9, 5); ctx.lineTo(11, 4); ctx.closePath();
+        const hullGradient = ctx.createLinearGradient(0, -6, 0, 6);
+        hullGradient.addColorStop(0, "#f3ffff"); hullGradient.addColorStop(.48, "#9ecbd9"); hullGradient.addColorStop(1, "#547695");
+        ctx.fillStyle = hullGradient; ctx.shadowColor = "#66f2e3"; ctx.shadowBlur = 14; ctx.fill();
+        ctx.strokeStyle = "#d9fff9"; ctx.lineWidth = 1; ctx.stroke(); ctx.shadowBlur = 0;
+        ctx.beginPath(); ctx.ellipse(4, 0, 5, 2.5, 0, 0, Math.PI * 2);
+        ctx.fillStyle = "#688cff"; ctx.fill(); ctx.strokeStyle = "#e3ffff"; ctx.lineWidth = .7; ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(-11, -4); ctx.lineTo(-5, -3); ctx.moveTo(-11, 4); ctx.lineTo(-5, 3);
+        ctx.strokeStyle = "#ffbe72"; ctx.lineWidth = 1.5; ctx.stroke();
         ctx.restore();
         ctx.restore();
         const nearest = planets.reduce((best, p) => {

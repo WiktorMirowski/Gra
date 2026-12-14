@@ -11,7 +11,8 @@
         { name: "Lumen", kind: "Kryształowa planeta", x: 510, y: 430, r: 68, color: "#77d9e8", glow: "#328cc4", game: "ttt", description: "Strażnik Lumen akceptuje tylko godnego przeciwnika. Pokonaj go w kółko i krzyżyk." },
         { name: "Koral", kind: "Oceaniczny świat", x: 2070, y: 470, r: 82, color: "#ff957b", glow: "#dc4e68", game: "snake", description: "W głębinach Koralowej planety znajdziesz fragment mapy. Nakarm kosmicznego węża siedmioma gwiazdami." },
         { name: "Mroźnia", kind: "Lodowy księżyc", x: 570, y: 1470, r: 59, color: "#9cb0ff", glow: "#556bd2", game: "memory", description: "Lodowa pamięć nie wybacza błędów. Odkryj wszystkie cztery pary symboli." },
-        { name: "Iskra", kind: "Pas asteroid", x: 2080, y: 1470, r: 72, color: "#f6ca70", glow: "#dd8745", game: "dodge", description: "Leć przez deszcz asteroid i przetrwaj 15 sekund. Unikaj wszystkiego, co spada." }
+        { name: "Iskra", kind: "Pas asteroid", x: 2080, y: 1470, r: 72, color: "#f6ca70", glow: "#dd8745", game: "dodge", description: "Leć przez deszcz asteroid i przetrwaj 15 sekund. Unikaj wszystkiego, co spada." },
+        { name: "Labirynt", kind: "Labiryntowy świat", x: 1300, y: 300, r: 72, color: "#ffe36e", glow: "#e89a38", game: "pacman", description: "Zbierz wszystkie gwiezdne punkty w labiryncie i unikaj duchów. Duże kule na chwilę je przepędzają." }
       ];
       const ship = { x: 1300, y: 950, vx: 0, vy: 0, angle: -Math.PI / 2 };
       const camera = { x: 0, y: 0 };
@@ -53,13 +54,13 @@
       }
       function updateProgress() {
         const count = state.completed.size;
-        document.getElementById("progress-count").textContent = `${count} / 4`;
-        document.getElementById("progress-fill").style.width = `${count * 25}%`;
+        document.getElementById("progress-count").textContent = `${count} / ${planets.length}`;
+        document.getElementById("progress-fill").style.width = `${count / planets.length * 100}%`;
         document.querySelectorAll(".planet-dot").forEach((dot, i) => dot.classList.toggle("done", state.completed.has(i)));
-        if (count === 4 && !state.bossUnlocked) {
+        if (count === planets.length && !state.bossUnlocked) {
           state.bossUnlocked = true;
           document.getElementById("mission-text").textContent = "Mapa odzyskana. Coś obudziło się w centrum galaktyki… leć pożegnać się ze strażnikiem.";
-          showToast("Wszystkie fragmenty zebrane — wyznaczono nowy cel!");
+          showToast("Wszystkie pięć fragmentów zebrane — wyznaczono nowy cel!");
         }
       }
       function planetEncounter(index) {
@@ -94,6 +95,7 @@
         if (game === "snake") renderSnake();
         if (game === "memory") renderMemory();
         if (game === "dodge") renderDodge();
+        if (game === "pacman") renderPacman();
       }
       function renderTicTacToe() {
         let board = Array(9).fill("");
@@ -331,12 +333,173 @@
         window.addEventListener("keydown", state.gameKeyHandler);
       }
 
+      function renderPacman() {
+        const initialRows = [
+          "#################",
+          "#...............#",
+          "#.###.###.###.#.#",
+          "#o...#.....#...o#",
+          "###.#.#.#.#.#.###",
+          "#...#.#...#.#...#",
+          "#.###.#####.###.#",
+          "#...............#",
+          "#.###.#####.###.#",
+          "#...#.#...#.#...#",
+          "###.#.#.#.#.#.###",
+          "#o...#.....#...o#",
+          "#...............#",
+          "#################"
+        ];
+        const playerStart = { x: 1, y: 1 };
+        const ghostStarts = [{ x: 15, y: 1 }, { x: 15, y: 11 }];
+        const directions = [
+          { x: 0, y: -1 }, { x: 0, y: 1 },
+          { x: -1, y: 0 }, { x: 1, y: 0 }
+        ];
+        const content = `<div class="modal-kicker">Wyzwanie 05 · labirynt</div><h1 id="modal-title">Pacman: gwiezdny labirynt</h1><p class="modal-copy">Zbierz wszystkie punkty. Duchy ruszają za tobą co kilka kroków, a duże kule dają chwilę ochrony. Sterowanie: strzałki lub WASD.</p><div class="pacman-board" id="pacman-board" role="grid" aria-label="Labirynt Pacmana"></div><div class="game-info" id="pacman-info"></div><div class="center"><button class="secondary-btn" id="pacman-retry" hidden>Zagraj ponownie</button></div>`;
+        setModal(content);
+        const board = document.getElementById("pacman-board");
+        const info = document.getElementById("pacman-info");
+        const retryButton = document.getElementById("pacman-retry");
+        let maze, player, ghosts, pelletCount, collected, poweredMoves, moves, finished;
+
+        function reset() {
+          maze = initialRows.map(row => row.split(""));
+          player = { ...playerStart };
+          ghosts = ghostStarts.map(position => ({ ...position, start: { ...position } }));
+          maze[player.y][player.x] = " ";
+          ghosts.forEach(ghost => { maze[ghost.y][ghost.x] = " "; });
+          pelletCount = maze.flat().filter(cell => cell === "." || cell === "o").length;
+          collected = 0;
+          poweredMoves = 0;
+          moves = 0;
+          finished = false;
+          retryButton.hidden = true;
+          draw();
+        }
+
+        function draw() {
+          board.innerHTML = "";
+          maze.forEach((row, y) => row.forEach((cell, x) => {
+            const tile = document.createElement("span");
+            tile.className = "pacman-cell";
+            if (cell === "#") tile.classList.add("wall");
+            if (cell === ".") tile.classList.add("pellet");
+            if (cell === "o") tile.classList.add("power-pellet");
+            if (player.x === x && player.y === y) {
+              tile.classList.add("player");
+              tile.textContent = "◕";
+              tile.setAttribute("aria-label", "Pacman");
+            } else {
+              const ghost = ghosts.find(item => item.x === x && item.y === y);
+              if (ghost) {
+                tile.classList.add("ghost");
+                if (poweredMoves > 0) tile.classList.add("ghost-scared");
+                tile.textContent = "✦";
+                tile.setAttribute("aria-label", poweredMoves > 0 ? "Przestraszony duch" : "Duch");
+              }
+            }
+            board.appendChild(tile);
+          }));
+          info.textContent = `Punkty: ${collected} / ${pelletCount}${poweredMoves > 0 ? " · duchy przestraszone!" : ""}`;
+        }
+
+        function nextGhostStep(ghost) {
+          const queue = [{ x: ghost.x, y: ghost.y, first: null }];
+          const visited = new Set([`${ghost.x},${ghost.y}`]);
+          while (queue.length) {
+            const current = queue.shift();
+            if (current.x === player.x && current.y === player.y) return current.first;
+            for (const direction of directions) {
+              const x = current.x + direction.x;
+              const y = current.y + direction.y;
+              const key = `${x},${y}`;
+              if (maze[y]?.[x] === undefined || maze[y][x] === "#" || visited.has(key)) continue;
+              visited.add(key);
+              queue.push({ x, y, first: current.first || { x, y } });
+            }
+          }
+          return null;
+        }
+
+        function finishGame(won) {
+          finished = true;
+          window.removeEventListener("keydown", state.gameKeyHandler);
+          state.gameKeyHandler = null;
+          if (won) {
+            info.textContent = "Labirynt ukończony! Wszystkie punkty zebrane.";
+            setTimeout(completePlanet, 650);
+          } else {
+            info.textContent = "Duch cię złapał. Spróbuj jeszcze raz!";
+            retryButton.hidden = false;
+          }
+        }
+
+        function handleKey(e) {
+          if (overlay.classList.contains("hidden") || state.activePlanet !== 4 || finished) return;
+          const direction = {
+            ArrowUp: directions[0], w: directions[0],
+            ArrowDown: directions[1], s: directions[1],
+            ArrowLeft: directions[2], a: directions[2],
+            ArrowRight: directions[3], d: directions[3]
+          }[e.key] || {
+            w: directions[0], s: directions[1], a: directions[2], d: directions[3]
+          }[e.key.toLowerCase()];
+          if (!direction) return;
+          e.preventDefault();
+          const x = player.x + direction.x;
+          const y = player.y + direction.y;
+          if (maze[y]?.[x] === undefined || maze[y][x] === "#") return;
+          player = { x, y };
+          if (maze[y][x] === "." || maze[y][x] === "o") {
+            if (maze[y][x] === "o") poweredMoves = 12;
+            maze[y][x] = " ";
+            collected++;
+          }
+          moves++;
+          if (moves % 3 === 0) {
+            ghosts.forEach(ghost => {
+              const step = nextGhostStep(ghost);
+              if (step) { ghost.x = step.x; ghost.y = step.y; }
+            });
+          }
+          for (const ghost of ghosts) {
+            if (ghost.x !== player.x || ghost.y !== player.y) continue;
+            if (poweredMoves > 0) {
+              ghost.x = ghost.start.x;
+              ghost.y = ghost.start.y;
+            } else {
+              draw();
+              finishGame(false);
+              return;
+            }
+          }
+          if (collected === pelletCount) {
+            draw();
+            finishGame(true);
+            return;
+          }
+          if (poweredMoves > 0) poweredMoves--;
+          draw();
+        }
+
+        state.gameKeyHandler = handleKey;
+        window.addEventListener("keydown", state.gameKeyHandler);
+        retryButton.addEventListener("click", () => {
+          reset();
+          state.gameKeyHandler = handleKey;
+          window.addEventListener("keydown", state.gameKeyHandler);
+        });
+        reset();
+      }
+
       function startBoss() {
         const content = `<div class="modal-kicker">Ostatnie starcie · nieznany obiekt</div><h1 id="modal-title">Strażnik pustki</h1><p class="modal-copy">To on rozbił mapę. Unikaj jego salw, śledź jego ruchy i odpowiedz ogniem!</p><div class="boss-arena" id="boss-arena"><div class="boss-health"><div class="boss-health-label"><span>STRAŻNIK PUSTKI</span><span id="boss-percent">100%</span></div><div class="boss-health-track"><div class="boss-health-fill" id="boss-health-fill"></div></div><div class="player-health"><div class="boss-health-label"><span>OSŁONY TWOJEGO STATKU</span><span id="player-percent">100%</span></div><div class="boss-health-track"><div class="boss-health-fill" id="player-health-fill"></div></div></div></div><div class="boss-sprite">✹</div><div class="pilot" id="pilot"><svg viewBox="0 0 52 64" aria-label="Statek kosmiczny"><path d="M26 3 34 22 49 34 39 38 36 52 26 47 16 52 13 38 3 34 18 22Z" fill="#b9fff4" stroke="#66f2e3" stroke-width="2"/><path d="M26 9 30 27 26 33 22 27Z" fill="#7488ff"/><path d="M18 45 13 55 21 51M34 45 39 55 31 51" fill="#7694ff"/><path d="M21 53 26 61 31 53" fill="#ffb366"/></svg></div></div><div class="boss-hint">← → / A D poruszaj się &nbsp;·&nbsp; SPACJA strzelaj</div><div class="game-info" id="boss-info">Unikaj potrójnych salw i zniszcz statek strażnika.</div>`;
         setModal(content, true);
         const arena = document.getElementById("boss-arena");
         const pilot = document.getElementById("pilot");
-        let bossHp = 160, playerHp = 5, x = 50, bossDirection = 1, shots = [], bolts = [], fireCooldown = 0, tick = 0;
+        const bossMaxHp = 120, playerMaxHp = 8;
+        let bossHp = bossMaxHp, playerHp = playerMaxHp, x = 50, bossDirection = 1, shots = [], bolts = [], fireCooldown = 0, tick = 0;
         function spawnShot() {
           const el = document.createElement("i"); el.className = "laser"; el.style.left = `${x}%`; arena.appendChild(el); shots.push({el, y: arena.clientHeight - 47});
         }
@@ -345,20 +508,20 @@
           if (keys.has("ArrowLeft") || keys.has("a")) x = Math.max(5, x - 1.1);
           if (keys.has("ArrowRight") || keys.has("d")) x = Math.min(95, x + 1.1);
           pilot.style.left = `${x}%`;
-          if (keys.has(" ") && fireCooldown <= 0) { spawnShot(); fireCooldown = 11; }
+          if (keys.has(" ") && fireCooldown <= 0) { spawnShot(); fireCooldown = 9; }
           fireCooldown--;
           const boss = arena.querySelector(".boss-sprite");
           const bx = Number.parseFloat(boss.style.left) || 50;
-          const nextBossX = Math.max(15, Math.min(85, bx + bossDirection * .48));
+          const nextBossX = Math.max(15, Math.min(85, bx + bossDirection * .38));
           boss.style.left = `${nextBossX}%`;
           if (nextBossX >= 85 || nextBossX <= 15) bossDirection *= -1;
-          if (tick % 38 === 0) {
+          if (tick % 55 === 0) {
             const centerX = Number.parseFloat(boss.style.left);
             for (const spread of [-1, 0, 1]) {
               const startX = Math.max(5, Math.min(95, centerX + spread * 4));
               const el = document.createElement("i"); el.className = "boss-bolt";
               el.style.left = `${startX}%`; el.style.top = "125px"; arena.appendChild(el);
-              bolts.push({el, y: 125, x: startX, vx: spread * .42});
+              bolts.push({el, y: 125, x: startX, vx: spread * .32});
             }
           }
           const pilotX = x / 100 * arena.clientWidth;
@@ -366,8 +529,8 @@
             shot.y -= 8; shot.el.style.bottom = `${arena.clientHeight - shot.y}px`;
             const bossX = (Number.parseFloat(boss.style.left) || 50) / 100 * arena.clientWidth;
             if (shot.y < 113 && Math.abs(shot.el.offsetLeft - bossX) < 52) {
-              bossHp = Math.max(0, bossHp - 5); shot.el.remove();
-              const percent = Math.ceil(bossHp / 160 * 100);
+              bossHp = Math.max(0, bossHp - 10); shot.el.remove();
+              const percent = Math.ceil(bossHp / bossMaxHp * 100);
               document.getElementById("boss-health-fill").style.width = `${percent}%`;
               document.getElementById("boss-percent").textContent = `${percent}%`;
               if (bossHp === 0) { winBoss(); return false; }
@@ -381,7 +544,7 @@
               bolt.el.remove();
               return false;
             }
-            bolt.y += 4.2;
+            bolt.y += 3.5;
             bolt.x += bolt.vx;
             bolt.el.style.left = `${bolt.x}%`; bolt.el.style.top = `${bolt.y}px`;
             const pilotTop = arena.clientHeight - pilot.offsetHeight - 7;
@@ -394,7 +557,7 @@
               && boltLeft + bolt.el.offsetWidth > pilotLeft;
             if (hitPilot) {
               playerHp = Math.max(0, playerHp - 1);
-              const percent = playerHp * 20;
+              const percent = Math.ceil(playerHp / playerMaxHp * 100);
               document.getElementById("player-health-fill").style.width = `${percent}%`;
               document.getElementById("player-percent").textContent = `${percent}%`;
               bolt.el.remove();
@@ -423,7 +586,7 @@
         state.completed.clear(); state.bossUnlocked = false; state.bossWon = false; state.activePlanet = null;
         ship.x = 1300; ship.y = 950; ship.vx = 0; ship.vy = 0; state.encounterCooldown = 0;
         updateProgress();
-        document.getElementById("mission-text").textContent = "Odwiedź cztery planety i zbierz fragmenty mapy. Potem zmierz się z tym, co czai się w centrum.";
+        document.getElementById("mission-text").textContent = "Odwiedź pięć planet i zbierz fragmenty mapy. Potem zmierz się z tym, co czai się w centrum.";
         closeModal();
       }
       function drawPlanet(p, time) {

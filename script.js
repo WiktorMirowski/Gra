@@ -6,24 +6,52 @@
       const modal = overlay.querySelector(".modal");
       const toast = document.getElementById("toast");
       const keys = new Set();
-      const world = { width: 2600, height: 1900 };
+      const world = { width: 5600, height: 4200 };
+      const boss = { x: world.width / 2, y: world.height / 2 };
       const planets = [
-        { name: "Lumen", kind: "Kryształowa planeta", x: 510, y: 430, r: 68, color: "#77d9e8", glow: "#328cc4", game: "ttt", description: "Strażnik Lumen akceptuje tylko godnego przeciwnika. Pokonaj go w kółko i krzyżyk." },
-        { name: "Koral", kind: "Oceaniczny świat", x: 2070, y: 470, r: 82, color: "#ff957b", glow: "#dc4e68", game: "snake", description: "W głębinach Koralowej planety znajdziesz fragment mapy. Nakarm kosmicznego węża siedmioma gwiazdami." },
-        { name: "Mroźnia", kind: "Lodowy księżyc", x: 570, y: 1470, r: 59, color: "#9cb0ff", glow: "#556bd2", game: "memory", description: "Lodowa pamięć nie wybacza błędów. Odkryj wszystkie cztery pary symboli." },
-        { name: "Iskra", kind: "Pas asteroid", x: 2080, y: 1470, r: 72, color: "#f6ca70", glow: "#dd8745", game: "dodge", description: "Leć przez deszcz asteroid i przetrwaj 15 sekund. Unikaj wszystkiego, co spada." },
-        { name: "Labirynt", kind: "Labiryntowy świat", x: 1300, y: 300, r: 72, color: "#ffe36e", glow: "#e89a38", game: "pacman", description: "Zbierz wszystkie gwiezdne punkty w labiryncie i unikaj duchów. Duże kule na chwilę je przepędzają." }
+        { name: "Lumen", kind: "Kryształowa planeta", x: 0, y: 0, r: 68, color: "#77d9e8", glow: "#328cc4", game: "ttt", description: "Pokonaj strażnika w kółko i krzyżyk albo zremisuj trzy razy z rzędu." },
+        { name: "Koral", kind: "Oceaniczny świat", x: 0, y: 0, r: 82, color: "#ff957b", glow: "#dc4e68", game: "snake", description: "Nakarm kosmicznego węża siedmioma gwiazdami. Steruj strzałkami lub WASD." },
+        { name: "Mroźnia", kind: "Lodowy księżyc", x: 0, y: 0, r: 59, color: "#9cb0ff", glow: "#556bd2", game: "memory", description: "Odkryj wszystkie cztery pary symboli ukrytych pod lodem." },
+        { name: "Iskra", kind: "Pas asteroid", x: 0, y: 0, r: 72, color: "#f6ca70", glow: "#dd8745", game: "dodge", description: "Leć przez deszcz asteroid i przetrwaj 15 sekund." },
+        { name: "Labirynt", kind: "Labiryntowy świat", x: 0, y: 0, r: 72, color: "#ffe36e", glow: "#e89a38", game: "pacman", description: "Zbierz wszystkie gwiezdne punkty i unikaj duchów. Duże kule na chwilę je przepędzają." },
+        { name: "Barykada", kind: "Świat odbić", x: 0, y: 0, r: 75, color: "#79efd1", glow: "#328c87", game: "pong", description: "Pokonaj komputer w pojedynku Pong. Pierwszy gracz do pięciu punktów wygrywa." },
+        { name: "Rozbłysk", kind: "Gwiazda cegieł", x: 0, y: 0, r: 69, color: "#ff8aa0", glow: "#bd4268", game: "breakout", description: "Rozbij wszystkie kosmiczne cegły, odbijając piłkę paletką." },
+        { name: "Skarbiec", kind: "Złota planeta", x: 0, y: 0, r: 78, color: "#ffd875", glow: "#c48038", game: "sokoban", description: "Przesuń trzy skrzynie na świecące pola. Skrzyń nie można ciągnąć." },
+        { name: "Echo", kind: "Planeta sygnałów", x: 0, y: 0, r: 63, color: "#c0a3ff", glow: "#7651c4", game: "simon", description: "Powtórz coraz dłuższą sekwencję sygnałów. Uda ci się zapamiętać sześć?" },
+        { name: "Orbiton", kind: "Forteca orbitalna", x: 0, y: 0, r: 84, color: "#ff9f70", glow: "#c34f43", game: "invaders", description: "Odeprzyj kosmiczną flotę: poruszaj się i strzelaj, zanim najeźdźcy dotrą na dół." }
       ];
-      const ship = { x: 1300, y: 950, vx: 0, vy: 0, angle: -Math.PI / 2 };
+      const ship = { x: boss.x, y: boss.y + 1050, vx: 0, vy: 0, angle: -Math.PI / 2 };
       const camera = { x: 0, y: 0 };
-      const stars = Array.from({ length: 330 }, () => ({
+      const stars = Array.from({ length: 720 }, () => ({
         x: Math.random() * world.width, y: Math.random() * world.height,
         size: Math.random() * 1.8 + .35, alpha: Math.random() * .7 + .2,
         phase: Math.random() * Math.PI * 2
       }));
-      const state = { started: false, paused: true, completed: new Set(), activePlanet: null, bossUnlocked: false, bossWon: false, lastTime: 0, encounterCooldown: 0, gameKeyHandler: null };
+      const state = { started: false, paused: true, completed: new Set(), activePlanet: null, bossUnlocked: false, bossWon: false, minimapUnlocked: false, lastTime: 0, encounterCooldown: 0, gameKeyHandler: null };
       let toastTimer;
       let bossTimer;
+
+      function placePlanets() {
+        const placed = [];
+        for (const [index, planet] of planets.entries()) {
+          let candidate = null;
+          for (let attempts = 0; attempts < 5000; attempts++) {
+            const position = index === 0
+              ? { x: ship.x + (Math.random() * 2 - 1) * 700, y: ship.y + (Math.random() * 2 - 1) * 400 }
+              : { x: 260 + Math.random() * (world.width - 520), y: 260 + Math.random() * (world.height - 520) };
+            const distanceFromShip = Math.hypot(position.x - ship.x, position.y - ship.y);
+            const tooClose = Math.hypot(position.x - boss.x, position.y - boss.y) < 720
+              || (index === 0 ? distanceFromShip < 500 || distanceFromShip > 850 : distanceFromShip < 500)
+              || placed.some(other => Math.hypot(position.x - other.x, position.y - other.y) < 540);
+            if (!tooClose) { candidate = position; break; }
+          }
+          if (!candidate) throw new Error("Nie udało się rozmieścić planet na mapie.");
+          planet.x = candidate.x;
+          planet.y = candidate.y;
+          placed.push(candidate);
+        }
+      }
+      placePlanets();
 
       function resize() {
         const dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -57,10 +85,16 @@
         document.getElementById("progress-count").textContent = `${count} / ${planets.length}`;
         document.getElementById("progress-fill").style.width = `${count / planets.length * 100}%`;
         document.querySelectorAll(".planet-dot").forEach((dot, i) => dot.classList.toggle("done", state.completed.has(i)));
+        if (count > 0 && !state.minimapUnlocked) {
+          state.minimapUnlocked = true;
+          document.getElementById("minimap").hidden = false;
+          showToast("Ulepszenie odblokowane: skaner planet!");
+        }
+        if (count > 0 && count % 2 === 0) showToast("Ulepszenie statku: wzmocnione osłony i szybsze działko!");
         if (count === planets.length && !state.bossUnlocked) {
           state.bossUnlocked = true;
           document.getElementById("mission-text").textContent = "Mapa odzyskana. Coś obudziło się w centrum galaktyki… leć pożegnać się ze strażnikiem.";
-          showToast("Wszystkie pięć fragmentów zebrane — wyznaczono nowy cel!");
+          showToast("Wszystkie fragmenty zebrane — wyznaczono nowy cel!");
         }
       }
       function planetEncounter(index) {
@@ -71,9 +105,65 @@
         }
         state.activePlanet = index;
         const planet = planets[index];
-        const intro = `<div class="modal-kicker">${planet.kind} · sektor ${String(index + 1).padStart(2, "0")}</div><h1 id="modal-title">Witaj na ${planet.name}</h1><p class="modal-copy">${planet.description}</p><div class="center"><button class="primary-btn" id="begin-challenge">Podejmij wyzwanie&nbsp; →</button></div><div class="game-info">Ukończ grę, aby zdobyć fragment mapy</div>`;
-        setModal(intro);
-        document.getElementById("begin-challenge").addEventListener("click", () => startMinigame(planet.game));
+        renderPlanetSurface(index);
+      }
+      function renderPlanetSurface(index) {
+        const planet = planets[index];
+        const content = `<div class="modal-kicker">${planet.kind} · sektor ${String(index + 1).padStart(2, "0")}</div><h1 id="modal-title">Lądowanie: ${planet.name}</h1><p class="modal-copy">Przejdź do świecącego fragmentu na powierzchni planety. Steruj strzałkami, WASD lub przyciskami.</p><div class="surface-grid" id="surface-grid" role="grid" aria-label="Powierzchnia planety"></div><div class="game-info" id="surface-info">Znajdź fragment mapy</div><div class="surface-controls"><button data-surface-dir="up" aria-label="W górę">↑</button><button data-surface-dir="left" aria-label="W lewo">←</button><button data-surface-dir="down" aria-label="W dół">↓</button><button data-surface-dir="right" aria-label="W prawo">→</button></div><div class="center"><button class="primary-btn" id="begin-challenge" hidden>Podejmij wyzwanie&nbsp; →</button></div>`;
+        setModal(content);
+        const grid = document.getElementById("surface-grid");
+        const info = document.getElementById("surface-info");
+        const challengeButton = document.getElementById("begin-challenge");
+        const player = { x: 0, y: 6 };
+        const relic = { x: 6, y: 0 };
+        const rocks = new Set(["1,5", "2,5", "4,4", "4,5", "2,2", "3,2"]);
+        const directions = {
+          ArrowUp: [0, -1], w: [0, -1],
+          ArrowDown: [0, 1], s: [0, 1],
+          ArrowLeft: [-1, 0], a: [-1, 0],
+          ArrowRight: [1, 0], d: [1, 0]
+        };
+        function drawSurface() {
+          grid.innerHTML = "";
+          for (let y = 0; y < 7; y++) for (let x = 0; x < 7; x++) {
+            const cell = document.createElement("span");
+            cell.className = "surface-cell";
+            if (rocks.has(`${x},${y}`)) { cell.classList.add("rock"); cell.textContent = "◆"; }
+            if (x === relic.x && y === relic.y) { cell.classList.add("relic"); cell.textContent = "✦"; }
+            if (x === player.x && y === player.y) { cell.classList.add("explorer"); cell.textContent = "▲"; }
+            grid.appendChild(cell);
+          }
+          const found = player.x === relic.x && player.y === relic.y;
+          info.textContent = found ? "Fragment odnaleziony! Podejmij wyzwanie planety." : "Znajdź fragment mapy";
+          challengeButton.hidden = !found;
+        }
+        function moveSurface(direction) {
+          if (!direction) return;
+          const x = player.x + direction[0];
+          const y = player.y + direction[1];
+          if (x < 0 || x >= 7 || y < 0 || y >= 7 || rocks.has(`${x},${y}`)) return;
+          player.x = x;
+          player.y = y;
+          drawSurface();
+        }
+        state.gameKeyHandler = e => {
+          if (overlay.classList.contains("hidden") || state.activePlanet !== index) return;
+          const key = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+          if (directions[key]) {
+            e.preventDefault();
+            moveSurface(directions[key]);
+          }
+        };
+        window.addEventListener("keydown", state.gameKeyHandler);
+        grid.parentElement.querySelectorAll("[data-surface-dir]").forEach(button => {
+          button.addEventListener("click", () => moveSurface(directions[button.dataset.surfaceDir]));
+        });
+        challengeButton.addEventListener("click", () => {
+          if (state.gameKeyHandler) window.removeEventListener("keydown", state.gameKeyHandler);
+          state.gameKeyHandler = null;
+          startMinigame(planet.game);
+        });
+        drawSurface();
       }
       function completePlanet() {
         const index = state.activePlanet;
@@ -85,7 +175,10 @@
         state.completed.add(index);
         updateProgress();
         const planet = planets[index];
-        setModal(`<div class="center"><div class="win-icon">✧</div><div class="modal-kicker">Fragment mapy odzyskany</div><h1 id="modal-title">${planet.name} — zaliczona!</h1><p class="modal-copy">Dobra robota, kapitanie. Twoja mapa galaktyki znów jest trochę pełniejsza.</p><button class="primary-btn" id="continue-flight">Wracaj do lotu&nbsp; →</button></div>`);
+        const reward = state.completed.size === 1
+          ? "Odblokowano skaner planet — minimapa jest teraz widoczna w rogu."
+          : "Fragment wzmacnia osłony, działko i silniki twojego statku.";
+        setModal(`<div class="center"><div class="win-icon">✧</div><div class="modal-kicker">Fragment mapy odzyskany</div><h1 id="modal-title">${planet.name} — zaliczona!</h1><p class="modal-copy">Dobra robota, kapitanie. ${reward}</p><button class="primary-btn" id="continue-flight">Wracaj do lotu&nbsp; →</button></div>`);
         document.getElementById("continue-flight").addEventListener("click", closeModal);
         state.activePlanet = null;
         state.encounterCooldown = 1.4;
@@ -96,6 +189,11 @@
         if (game === "memory") renderMemory();
         if (game === "dodge") renderDodge();
         if (game === "pacman") renderPacman();
+        if (game === "pong") renderPong();
+        if (game === "breakout") renderBreakout();
+        if (game === "invaders") renderInvaders();
+        if (game === "sokoban") renderSokoban();
+        if (game === "simon") renderSimon();
       }
       function renderTicTacToe() {
         let board = Array(9).fill("");
@@ -493,12 +591,292 @@
         reset();
       }
 
+      function renderPong() {
+        const content = `<div class="modal-kicker">Wyzwanie 06 · refleks</div><h1 id="modal-title">Pong: starcie o orbitę</h1><p class="modal-copy">Poruszaj paletką myszą albo strzałkami. Kto pierwszy zdobędzie 5 punktów, wygrywa.</p><canvas class="arcade-canvas" id="pong-canvas" width="480" height="300" aria-label="Plansza Pong"></canvas><div class="game-info" id="pong-info"></div><div class="center"><button class="secondary-btn" id="pong-retry" hidden>Zagraj ponownie</button></div>`;
+        setModal(content);
+        const canvas = document.getElementById("pong-canvas");
+        const c = canvas.getContext("2d");
+        const info = document.getElementById("pong-info");
+        const retry = document.getElementById("pong-retry");
+        let playerX = 210, cpuX = 210, playerScore = 0, cpuScore = 0, ball, timer, ended = false;
+        function rally(direction) { ball = { x: 240, y: 150, vx: (Math.random() * 2 - 1) * 2.3, vy: direction * 3.2, r: 7 }; }
+        function draw() {
+          c.clearRect(0, 0, 480, 300);
+          c.setLineDash([6, 8]); c.strokeStyle = "rgba(255,255,255,.25)"; c.beginPath(); c.moveTo(0, 150); c.lineTo(480, 150); c.stroke(); c.setLineDash([]);
+          c.fillStyle = "#ad8aff"; c.fillRect(cpuX, 18, 60, 9);
+          c.fillStyle = "#66f2e3"; c.fillRect(playerX, 273, 60, 9);
+          c.fillStyle = "#fff"; c.beginPath(); c.arc(ball.x, ball.y, ball.r, 0, Math.PI * 2); c.fill();
+          c.font = "22px 'DM Mono', monospace"; c.textAlign = "center"; c.fillStyle = "#f5f3ff"; c.fillText(`${cpuScore}   :   ${playerScore}`, 240, 145);
+        }
+        function finish(won) {
+          ended = true; clearInterval(timer); timer = null;
+          if (won) { info.textContent = "Wygrana! Przeciwnik opuszcza orbitę."; setTimeout(completePlanet, 650); }
+          else { info.textContent = "Komputer wygrał. Spróbuj jeszcze raz!"; retry.hidden = false; }
+        }
+        function tick() {
+          ball.x += ball.vx; ball.y += ball.vy;
+          if (ball.x < ball.r || ball.x > 480 - ball.r) ball.vx *= -1;
+          if (ball.vy < 0 && ball.y - ball.r <= 27 && ball.x >= cpuX - ball.r && ball.x <= cpuX + 60 + ball.r) ball.vy *= -1;
+          if (ball.vy > 0 && ball.y + ball.r >= 273 && ball.x >= playerX - ball.r && ball.x <= playerX + 60 + ball.r) {
+            ball.vy *= -1; ball.vx += ((ball.x - (playerX + 30)) / 30) * .8;
+          }
+          cpuX += Math.max(-2.2, Math.min(2.2, ball.x - (cpuX + 30)));
+          if (ball.y < -ball.r) { playerScore++; rally(1); }
+          if (ball.y > 300 + ball.r) { cpuScore++; rally(-1); }
+          info.textContent = `Ty ${playerScore} : ${cpuScore} Komputer · do 5 punktów`;
+          if (playerScore >= 5 || cpuScore >= 5) { draw(); finish(playerScore >= 5); return; }
+          draw();
+        }
+        function movePlayer(e) {
+          const rect = canvas.getBoundingClientRect();
+          playerX = Math.max(0, Math.min(420, (e.clientX - rect.left) / rect.width * 480 - 30));
+        }
+        canvas.addEventListener("pointermove", movePlayer);
+        state.gameKeyHandler = e => {
+          if (e.key === "ArrowLeft" || e.key.toLowerCase() === "a") { e.preventDefault(); playerX = Math.max(0, playerX - 24); }
+          if (e.key === "ArrowRight" || e.key.toLowerCase() === "d") { e.preventDefault(); playerX = Math.min(420, playerX + 24); }
+        };
+        window.addEventListener("keydown", state.gameKeyHandler);
+        retry.addEventListener("click", () => {
+          playerScore = 0; cpuScore = 0; playerX = 210; cpuX = 210; ended = false; retry.hidden = true; rally(-1); draw();
+          timer = setInterval(tick, 20);
+        });
+        rally(-1); draw(); timer = setInterval(tick, 20);
+      }
+
+      function renderBreakout() {
+        const content = `<div class="modal-kicker">Wyzwanie 07 · zręczność</div><h1 id="modal-title">Arkanoid: rozbij kryształy</h1><p class="modal-copy">Odbij piłkę paletką i zniszcz wszystkie cegły. Steruj myszą lub strzałkami.</p><canvas class="arcade-canvas" id="breakout-canvas" width="480" height="320" aria-label="Plansza Arkanoida"></canvas><div class="game-info" id="breakout-info"></div><div class="center"><button class="secondary-btn" id="breakout-retry" hidden>Zagraj ponownie</button></div>`;
+        setModal(content);
+        const canvas = document.getElementById("breakout-canvas");
+        const c = canvas.getContext("2d");
+        const info = document.getElementById("breakout-info");
+        const retry = document.getElementById("breakout-retry");
+        let paddleX, ball, bricks, lives, timer, ended = false;
+        function reset() {
+          paddleX = 205; ball = { x: 240, y: 260, vx: 3, vy: -3.4, r: 7 }; lives = 3; ended = false; retry.hidden = true;
+          bricks = Array.from({ length: 32 }, (_, i) => ({ x: 18 + (i % 8) * 57, y: 35 + Math.floor(i / 8) * 24, alive: true }));
+          draw();
+        }
+        function draw() {
+          c.clearRect(0, 0, 480, 320);
+          for (let i = 0; i < bricks.length; i++) if (bricks[i].alive) {
+            c.fillStyle = ["#66f2e3", "#ad8aff", "#ff957b", "#f6ca70"][Math.floor(i / 8)];
+            c.fillRect(bricks[i].x, bricks[i].y, 48, 16);
+          }
+          c.fillStyle = "#66f2e3"; c.fillRect(paddleX, 294, 70, 9);
+          c.fillStyle = "#fff"; c.beginPath(); c.arc(ball.x, ball.y, ball.r, 0, Math.PI * 2); c.fill();
+          info.textContent = `Pozostałe kryształy: ${bricks.filter(brick => brick.alive).length} · Życia: ${lives}`;
+        }
+        function finish(won) {
+          ended = true; clearInterval(timer); timer = null;
+          if (won) { info.textContent = "Wszystkie kryształy rozbite!"; setTimeout(completePlanet, 650); }
+          else { info.textContent = "Piłka spadła. Spróbuj ponownie!"; retry.hidden = false; }
+        }
+        function tick() {
+          ball.x += ball.vx; ball.y += ball.vy;
+          if (ball.x < ball.r || ball.x > 480 - ball.r) ball.vx *= -1;
+          if (ball.y < ball.r) ball.vy *= -1;
+          if (ball.vy > 0 && ball.y + ball.r >= 294 && ball.x >= paddleX - ball.r && ball.x <= paddleX + 70 + ball.r) {
+            ball.vy = -Math.abs(ball.vy); ball.vx += ((ball.x - (paddleX + 35)) / 35) * .65;
+          }
+          for (const brick of bricks) {
+            if (!brick.alive || ball.x < brick.x || ball.x > brick.x + 48 || ball.y < brick.y || ball.y > brick.y + 16) continue;
+            brick.alive = false; ball.vy *= -1; break;
+          }
+          if (ball.y > 320) {
+            lives--;
+            if (lives <= 0) { finish(false); return; }
+            ball = { x: 240, y: 260, vx: 2.7, vy: -3.4, r: 7 };
+          }
+          if (bricks.every(brick => !brick.alive)) { draw(); finish(true); return; }
+          draw();
+        }
+        function move(e) {
+          const rect = canvas.getBoundingClientRect();
+          paddleX = Math.max(0, Math.min(410, (e.clientX - rect.left) / rect.width * 480 - 35));
+        }
+        canvas.addEventListener("pointermove", move);
+        state.gameKeyHandler = e => {
+          if (e.key === "ArrowLeft" || e.key.toLowerCase() === "a") { e.preventDefault(); paddleX = Math.max(0, paddleX - 24); }
+          if (e.key === "ArrowRight" || e.key.toLowerCase() === "d") { e.preventDefault(); paddleX = Math.min(410, paddleX + 24); }
+        };
+        window.addEventListener("keydown", state.gameKeyHandler);
+        retry.addEventListener("click", () => {
+          clearInterval(timer); reset();
+          timer = setInterval(tick, 20);
+        });
+        reset(); timer = setInterval(tick, 20);
+      }
+
+      function renderInvaders() {
+        const content = `<div class="modal-kicker">Wyzwanie 10 · obrona</div><h1 id="modal-title">Space Invaders: obrona Orbitonu</h1><p class="modal-copy">Poruszaj się strzałkami lub A/D i strzelaj spacją. Nie pozwól flocie dotrzeć na dół.</p><canvas class="arcade-canvas" id="invaders-canvas" width="480" height="320" aria-label="Plansza Space Invaders"></canvas><div class="arcade-controls"><button data-invaders-key="ArrowLeft" aria-label="W lewo">←</button><button data-invaders-key=" " aria-label="Strzelaj">●</button><button data-invaders-key="ArrowRight" aria-label="W prawo">→</button></div><div class="game-info" id="invaders-info"></div><div class="center"><button class="secondary-btn" id="invaders-retry" hidden>Zagraj ponownie</button></div>`;
+        setModal(content);
+        const canvas = document.getElementById("invaders-canvas");
+        const c = canvas.getContext("2d");
+        const info = document.getElementById("invaders-info");
+        const retry = document.getElementById("invaders-retry");
+        let aliens, shots, playerX, direction, stepTick, cooldown, timer, ended = false;
+        function reset() {
+          aliens = Array.from({ length: 24 }, (_, i) => ({ x: 55 + i % 8 * 48, y: 42 + Math.floor(i / 8) * 36, alive: true }));
+          shots = []; playerX = 240; direction = 1; stepTick = 0; cooldown = 0; ended = false; retry.hidden = true; draw();
+        }
+        function draw() {
+          c.clearRect(0, 0, 480, 320);
+          c.fillStyle = "#66f2e3"; c.beginPath(); c.moveTo(playerX, 294); c.lineTo(playerX - 14, 314); c.lineTo(playerX + 14, 314); c.closePath(); c.fill();
+          for (const alien of aliens) if (alien.alive) {
+            c.fillStyle = "#ad8aff"; c.fillRect(alien.x - 11, alien.y - 7, 22, 14);
+            c.fillRect(alien.x - 15, alien.y - 3, 5, 9); c.fillRect(alien.x + 10, alien.y - 3, 5, 9);
+          }
+          c.fillStyle = "#ffe36e";
+          for (const shot of shots) c.fillRect(shot.x - 2, shot.y - 8, 4, 12);
+          info.textContent = `Najeźdźcy: ${aliens.filter(alien => alien.alive).length} / ${aliens.length}`;
+        }
+        function finish(won) {
+          ended = true; clearInterval(timer); timer = null;
+          if (won) { info.textContent = "Flota odparta! Orbiton jest bezpieczny."; setTimeout(completePlanet, 650); }
+          else { info.textContent = "Najeźdźcy przedarli się przez obronę. Spróbuj ponownie."; retry.hidden = false; }
+        }
+        function tick() {
+          if (ended) return;
+          if (keys.has("ArrowLeft") || keys.has("a")) playerX = Math.max(18, playerX - 4);
+          if (keys.has("ArrowRight") || keys.has("d")) playerX = Math.min(462, playerX + 4);
+          if (keys.has(" ") && cooldown <= 0) { shots.push({ x: playerX, y: 285 }); cooldown = 9; }
+          cooldown--;
+          stepTick++;
+          if (stepTick % 9 === 0) {
+            const alive = aliens.filter(alien => alien.alive);
+            if (alive.some(alien => alien.x > 455 || alien.x < 25)) {
+              direction *= -1;
+              for (const alien of alive) alien.y += 14;
+            } else {
+              for (const alien of alive) alien.x += direction * 8;
+            }
+            if (alive.some(alien => alien.y >= 260)) { draw(); finish(false); return; }
+          }
+          for (const shot of shots) {
+            shot.y -= 9;
+            const hit = aliens.find(alien => alien.alive && Math.abs(alien.x - shot.x) < 14 && Math.abs(alien.y - shot.y) < 13);
+            if (hit) { hit.alive = false; shot.y = -20; }
+          }
+          while (shots.length && shots[0].y < -15) shots.shift();
+          draw();
+          if (aliens.every(alien => !alien.alive)) finish(true);
+        }
+        state.gameKeyHandler = e => {
+          if (["ArrowLeft", "ArrowRight", " "].includes(e.key)) e.preventDefault();
+        };
+        window.addEventListener("keydown", state.gameKeyHandler);
+        document.querySelectorAll("[data-invaders-key]").forEach(button => {
+          const key = button.dataset.invadersKey;
+          button.addEventListener("pointerdown", e => { e.preventDefault(); keys.add(key); });
+          for (const eventName of ["pointerup", "pointerleave", "pointercancel"]) button.addEventListener(eventName, () => keys.delete(key));
+        });
+        retry.addEventListener("click", () => { reset(); timer = setInterval(tick, 25); });
+        reset(); timer = setInterval(tick, 25);
+      }
+
+      function renderSokoban() {
+        const content = `<div class="modal-kicker">Wyzwanie 08 · łamigłówka</div><h1 id="modal-title">Sokoban: skarbiec</h1><p class="modal-copy">Przesuń wszystkie trzy skrzynie na złote pola. Skrzyń nie można ciągnąć. Steruj strzałkami, WASD lub przyciskami.</p><div class="sokoban-board" id="sokoban-board" role="grid" aria-label="Plansza Sokoban"></div><div class="game-info" id="sokoban-info">Skrzynie na celach: 0 / 3</div><div class="surface-controls"><button data-sokoban-dir="up" aria-label="W górę">↑</button><button data-sokoban-dir="left" aria-label="W lewo">←</button><button data-sokoban-dir="down" aria-label="W dół">↓</button><button data-sokoban-dir="right" aria-label="W prawo">→</button></div><div class="center"><button class="secondary-btn" id="sokoban-reset">Zacznij od nowa</button></div>`;
+        setModal(content);
+        const board = document.getElementById("sokoban-board");
+        const info = document.getElementById("sokoban-info");
+        const resetButton = document.getElementById("sokoban-reset");
+        const goals = new Set(["5,2", "5,3", "5,4"]);
+        const directions = { ArrowUp: [0,-1], w: [0,-1], ArrowDown: [0,1], s: [0,1], ArrowLeft: [-1,0], a: [-1,0], ArrowRight: [1,0], d: [1,0] };
+        let player, boxes, finished = false;
+        function reset() { player = { x: 1, y: 1 }; boxes = [{x:2,y:2},{x:2,y:3},{x:2,y:4}]; finished = false; resetButton.disabled = false; draw(); }
+        function draw() {
+          board.innerHTML = "";
+          for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) {
+            const cell = document.createElement("span");
+            cell.className = "sokoban-cell";
+            if (x === 0 || y === 0 || x === 7 || y === 7) { cell.classList.add("wall"); cell.textContent = "▪"; }
+            if (goals.has(`${x},${y}`)) { cell.classList.add("goal"); cell.textContent = "✦"; }
+            if (boxes.some(box => box.x === x && box.y === y)) { cell.classList.add("box"); cell.textContent = goals.has(`${x},${y}`) ? "◈" : "▣"; }
+            if (player.x === x && player.y === y) { cell.classList.add("player"); cell.textContent = "▲"; }
+            board.appendChild(cell);
+          }
+          const placed = boxes.filter(box => goals.has(`${box.x},${box.y}`)).length;
+          info.textContent = `Skrzynie na celach: ${placed} / ${boxes.length}`;
+        }
+        function move(direction) {
+          if (finished) return;
+          const x = player.x + direction[0], y = player.y + direction[1];
+          if (x <= 0 || x >= 7 || y <= 0 || y >= 7) return;
+          const box = boxes.find(item => item.x === x && item.y === y);
+          if (box) {
+            const bx = x + direction[0], by = y + direction[1];
+            if (bx <= 0 || bx >= 7 || by <= 0 || by >= 7 || boxes.some(item => item.x === bx && item.y === by)) return;
+            box.x = bx; box.y = by;
+          }
+          player = { x, y };
+          draw();
+          if (boxes.every(item => goals.has(`${item.x},${item.y}`))) {
+            finished = true; resetButton.disabled = true; info.textContent = "Wszystkie skrzynie na miejscu!"; setTimeout(completePlanet, 650);
+          }
+        }
+        state.gameKeyHandler = e => {
+          const key = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+          if (!directions[key]) return;
+          e.preventDefault(); move(directions[key]);
+        };
+        window.addEventListener("keydown", state.gameKeyHandler);
+        document.querySelectorAll("[data-sokoban-dir]").forEach(button => {
+          button.addEventListener("click", () => move(directions[{ up: "ArrowUp", down: "ArrowDown", left: "ArrowLeft", right: "ArrowRight" }[button.dataset.sokobanDir]]));
+        });
+        resetButton.addEventListener("click", reset);
+        reset();
+      }
+
+      function renderSimon() {
+        const content = `<div class="modal-kicker">Wyzwanie 09 · pamięć</div><h1 id="modal-title">Simon Says: echo gwiazd</h1><p class="modal-copy">Zapamiętaj i powtórz sekwencję sygnałów. Ukończ sześć rund.</p><div class="simon-buttons" id="simon-buttons">${["0","1","2","3"].map(color => `<button class="simon-button" data-color="${color}" aria-label="Sygnał ${Number(color) + 1}"></button>`).join("")}</div><div class="game-info" id="simon-info">Przygotuj się…</div>`;
+        setModal(content);
+        const buttons = [...document.querySelectorAll(".simon-button")];
+        const info = document.getElementById("simon-info");
+        let sequence = Array.from({ length: 2 }, () => Math.floor(Math.random() * 4));
+        let inputIndex = 0, playing = false, finished = false;
+        function flash(index, duration = 340) {
+          buttons[index].classList.add("active");
+          setTimeout(() => buttons[index].classList.remove("active"), duration);
+        }
+        function showSequence() {
+          playing = true; inputIndex = 0;
+          info.textContent = `Runda ${sequence.length} / 6 · obserwuj`;
+          sequence.forEach((color, i) => setTimeout(() => {
+            if (!finished) flash(color, 330);
+            if (i === sequence.length - 1) setTimeout(() => { playing = false; info.textContent = `Runda ${sequence.length} / 6 · twoja kolej`; }, 420);
+          }, 550 + i * 650));
+        }
+        buttons.forEach((button, index) => button.addEventListener("click", () => {
+          if (playing || finished) return;
+          flash(index);
+          if (sequence[inputIndex] !== index) {
+            playing = true;
+            info.textContent = "Pomyłka! Sekwencja zaczyna się od nowa.";
+            sequence = Array.from({ length: 2 }, () => Math.floor(Math.random() * 4));
+            setTimeout(showSequence, 700);
+            return;
+          }
+          inputIndex++;
+          if (inputIndex === sequence.length) {
+            if (sequence.length >= 6) {
+              finished = true; info.textContent = "Sekwencja opanowana!"; setTimeout(completePlanet, 650);
+              return;
+            }
+            sequence.push(Math.floor(Math.random() * 4));
+            playing = true;
+            setTimeout(showSequence, 650);
+          }
+        }));
+        showSequence();
+      }
+
       function startBoss() {
         const content = `<div class="modal-kicker">Ostatnie starcie · nieznany obiekt</div><h1 id="modal-title">Strażnik pustki</h1><p class="modal-copy">To on rozbił mapę. Unikaj jego salw, śledź jego ruchy i odpowiedz ogniem!</p><div class="boss-arena" id="boss-arena"><div class="boss-health"><div class="boss-health-label"><span>STRAŻNIK PUSTKI</span><span id="boss-percent">100%</span></div><div class="boss-health-track"><div class="boss-health-fill" id="boss-health-fill"></div></div><div class="player-health"><div class="boss-health-label"><span>OSŁONY TWOJEGO STATKU</span><span id="player-percent">100%</span></div><div class="boss-health-track"><div class="boss-health-fill" id="player-health-fill"></div></div></div></div><div class="boss-sprite">✹</div><div class="pilot" id="pilot"><svg viewBox="0 0 52 64" aria-label="Statek kosmiczny"><path d="M26 3 34 22 49 34 39 38 36 52 26 47 16 52 13 38 3 34 18 22Z" fill="#b9fff4" stroke="#66f2e3" stroke-width="2"/><path d="M26 9 30 27 26 33 22 27Z" fill="#7488ff"/><path d="M18 45 13 55 21 51M34 45 39 55 31 51" fill="#7694ff"/><path d="M21 53 26 61 31 53" fill="#ffb366"/></svg></div></div><div class="boss-hint">← → / A D poruszaj się &nbsp;·&nbsp; SPACJA strzelaj</div><div class="game-info" id="boss-info">Unikaj potrójnych salw i zniszcz statek strażnika.</div>`;
         setModal(content, true);
         const arena = document.getElementById("boss-arena");
         const pilot = document.getElementById("pilot");
-        const bossMaxHp = 120, playerMaxHp = 8;
+        const bossMaxHp = 120, playerMaxHp = 8 + Math.floor(state.completed.size / 2);
         let bossHp = bossMaxHp, playerHp = playerMaxHp, x = 50, bossDirection = 1, shots = [], bolts = [], fireCooldown = 0, tick = 0;
         function spawnShot() {
           const el = document.createElement("i"); el.className = "laser"; el.style.left = `${x}%`; arena.appendChild(el); shots.push({el, y: arena.clientHeight - 47});
@@ -508,7 +886,7 @@
           if (keys.has("ArrowLeft") || keys.has("a")) x = Math.max(5, x - 1.1);
           if (keys.has("ArrowRight") || keys.has("d")) x = Math.min(95, x + 1.1);
           pilot.style.left = `${x}%`;
-          if (keys.has(" ") && fireCooldown <= 0) { spawnShot(); fireCooldown = 9; }
+          if (keys.has(" ") && fireCooldown <= 0) { spawnShot(); fireCooldown = Math.max(4, 9 - Math.floor(state.completed.size / 2)); }
           fireCooldown--;
           const boss = arena.querySelector(".boss-sprite");
           const bx = Number.parseFloat(boss.style.left) || 50;
@@ -584,9 +962,12 @@
       }
       function restartGame() {
         state.completed.clear(); state.bossUnlocked = false; state.bossWon = false; state.activePlanet = null;
-        ship.x = 1300; ship.y = 950; ship.vx = 0; ship.vy = 0; state.encounterCooldown = 0;
+        state.minimapUnlocked = false;
+        document.getElementById("minimap").hidden = true;
+        ship.x = boss.x; ship.y = boss.y + 1050; ship.vx = 0; ship.vy = 0; state.encounterCooldown = 0;
+        placePlanets();
         updateProgress();
-        document.getElementById("mission-text").textContent = "Odwiedź pięć planet i zbierz fragmenty mapy. Potem zmierz się z tym, co czai się w centrum.";
+        document.getElementById("mission-text").textContent = "Odwiedź dziesięć planet i zbierz fragmenty mapy. Potem zmierz się z tym, co czai się w centrum.";
         closeModal();
       }
       function drawPlanet(p, time) {
@@ -640,7 +1021,7 @@
         for (const p of planets) drawPlanet(p, time);
         if (state.bossUnlocked && !state.bossWon) {
           const pulse = 1 + Math.sin(time / 250) * .07;
-          ctx.save(); ctx.translate(1300, 950); ctx.scale(pulse, pulse);
+          ctx.save(); ctx.translate(boss.x, boss.y); ctx.scale(pulse, pulse);
           ctx.shadowColor = "#e95296"; ctx.shadowBlur = 50;
           ctx.beginPath(); ctx.arc(0, 0, 86, 0, Math.PI * 2); ctx.fillStyle = "rgba(139,42,110,.78)"; ctx.fill();
           ctx.shadowBlur = 0; ctx.fillStyle = "#ffb5d7"; ctx.font = "bold 56px sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText("✹", 0, 2);
@@ -674,20 +1055,55 @@
           const distance = Math.hypot(ship.x - p.x, ship.y - p.y);
           return distance < best.distance ? { planet: p, distance } : best;
         }, { planet: null, distance: Infinity });
-        const bossDistance = Math.hypot(ship.x - 1300, ship.y - 950);
+        const bossDistance = Math.hypot(ship.x - boss.x, ship.y - boss.y);
         const location = nearest.distance < bossDistance || !state.bossUnlocked ? nearest.planet.name : "Centrum galaktyki";
         document.getElementById("location-name").textContent = location;
+        drawMinimap();
         if (!state.paused && state.started) updateShip(1 / 60);
         requestAnimationFrame(draw);
       }
+      function drawMinimap() {
+        if (!state.minimapUnlocked) return;
+        const map = document.getElementById("minimap-map");
+        const mapCtx = map.getContext("2d");
+        const pad = 10;
+        const xScale = (map.width - pad * 2) / world.width;
+        const yScale = (map.height - pad * 2) / world.height;
+        mapCtx.clearRect(0, 0, map.width, map.height);
+        mapCtx.fillStyle = "#080b18";
+        mapCtx.fillRect(0, 0, map.width, map.height);
+        mapCtx.strokeStyle = "rgba(181,190,255,.2)";
+        mapCtx.strokeRect(pad, pad, map.width - pad * 2, map.height - pad * 2);
+        for (let i = 0; i < planets.length; i++) {
+          const planet = planets[i];
+          mapCtx.beginPath();
+          mapCtx.arc(pad + planet.x * xScale, pad + planet.y * yScale, state.completed.has(i) ? 4 : 3, 0, Math.PI * 2);
+          mapCtx.fillStyle = state.completed.has(i) ? "#66f2e3" : "#c2b9e8";
+          mapCtx.fill();
+        }
+        if (state.bossUnlocked) {
+          mapCtx.beginPath();
+          mapCtx.arc(pad + boss.x * xScale, pad + boss.y * yScale, 4, 0, Math.PI * 2);
+          mapCtx.fillStyle = "#ff648b";
+          mapCtx.fill();
+        }
+        mapCtx.save();
+        mapCtx.translate(pad + ship.x * xScale, pad + ship.y * yScale);
+        mapCtx.rotate(ship.angle);
+        mapCtx.fillStyle = "#66f2e3";
+        mapCtx.beginPath();
+        mapCtx.moveTo(5, 0); mapCtx.lineTo(-4, -3); mapCtx.lineTo(-2, 0); mapCtx.lineTo(-4, 3);
+        mapCtx.closePath(); mapCtx.fill();
+        mapCtx.restore();
+      }
       function updateShip(dt) {
-        const acceleration = keys.has("Shift") ? 530 : 330;
+        const acceleration = (keys.has("Shift") ? 530 : 330) + state.completed.size * 10;
         if (keys.has("w") || keys.has("ArrowUp")) ship.vy -= acceleration * dt;
         if (keys.has("s") || keys.has("ArrowDown")) ship.vy += acceleration * dt;
         if (keys.has("a") || keys.has("ArrowLeft")) ship.vx -= acceleration * dt;
         if (keys.has("d") || keys.has("ArrowRight")) ship.vx += acceleration * dt;
         ship.vx *= Math.pow(.982, dt * 60); ship.vy *= Math.pow(.982, dt * 60);
-        const maxSpeed = keys.has("Shift") ? 350 : 230;
+        const maxSpeed = (keys.has("Shift") ? 350 : 230) + state.completed.size * 5;
         const speed = Math.hypot(ship.vx, ship.vy);
         if (speed > maxSpeed) { ship.vx = ship.vx / speed * maxSpeed; ship.vy = ship.vy / speed * maxSpeed; }
         ship.x = Math.max(45, Math.min(world.width - 45, ship.x + ship.vx * dt));
@@ -697,7 +1113,7 @@
         if (state.encounterCooldown <= 0) {
           const index = planets.findIndex(p => Math.hypot(ship.x - p.x, ship.y - p.y) < p.r + 25);
           if (index !== -1) planetEncounter(index);
-          else if (state.bossUnlocked && Math.hypot(ship.x - 1300, ship.y - 950) < 120) {
+          else if (state.bossUnlocked && Math.hypot(ship.x - boss.x, ship.y - boss.y) < 120) {
             state.encounterCooldown = 3;
             startBoss();
           }
@@ -718,8 +1134,9 @@
         const key = e.key.length === 1 ? e.key.toLowerCase() : e.key;
         if (["ArrowUp","ArrowDown","ArrowLeft","ArrowRight"," "].includes(key)) e.preventDefault();
         keys.add(key);
-        if (key === "m" && state.started && overlay.classList.contains("hidden")) {
-          ship.x = 1300; ship.y = 950; ship.vx = 0; ship.vy = 0; showToast("Mapa: centrum galaktyki");
+        if (key === "m" && state.started && state.minimapUnlocked && overlay.classList.contains("hidden")) {
+          const minimap = document.getElementById("minimap");
+          minimap.hidden = !minimap.hidden;
         }
       });
       addEventListener("keyup", e => keys.delete(e.key.length === 1 ? e.key.toLowerCase() : e.key));

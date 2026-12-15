@@ -16,11 +16,11 @@
         <div class="brand-mark">✦</div>
         <div><div class="brand-title">Gwiezdny Szlak</div><div class="brand-sub">DZIENNIK MISJI · 2089</div></div>
       </div>
-      <div class="mission-card"><div class="eyebrow">Twoja misja</div><p id="mission-text">Odwiedź pięć planet i zbierz fragmenty mapy. Potem zmierz się z tym, co czai się w centrum.</p></div>
+      <div class="mission-card"><div class="eyebrow">Twoja misja</div><p id="mission-text">Odwiedź dziesięć planet i zbierz fragmenty mapy. Potem zmierz się z tym, co czai się w centrum.</p></div>
       <div class="progress-card">
-        <div class="progress-heading"><span>Odkryte światy</span><strong id="progress-count">0 / 5</strong></div>
+        <div class="progress-heading"><span>Odkryte światy</span><strong id="progress-count">0 / 10</strong></div>
         <div class="progress-track"><div class="progress-fill" id="progress-fill"></div></div>
-        <div class="planet-dots" id="planet-dots"><i class="planet-dot"></i><i class="planet-dot"></i><i class="planet-dot"></i><i class="planet-dot"></i><i class="planet-dot"></i></div>
+        <div class="planet-dots" id="planet-dots"><i class="planet-dot"></i><i class="planet-dot"></i><i class="planet-dot"></i><i class="planet-dot"></i><i class="planet-dot"></i><i class="planet-dot"></i><i class="planet-dot"></i><i class="planet-dot"></i><i class="planet-dot"></i><i class="planet-dot"></i></div>
       </div>
     </div>
     <div class="bottom-bar">
@@ -32,6 +32,10 @@
       <div class="location-card"><div class="eyebrow">Sektor</div><div class="location-name" id="location-name">Mgławica Początku</div></div>
     </div>
   </main>
+  <aside class="minimap" id="minimap" aria-label="Minimapa galaktyki" hidden>
+    <div class="eyebrow">Skaner planet</div>
+    <canvas id="minimap-map" width="200" height="140"></canvas>
+  </aside>
   <div class="toast" id="toast"></div>
 
   <section class="overlay" id="overlay" role="dialog" aria-modal="true" aria-labelledby="modal-title">
@@ -39,8 +43,8 @@
       <div class="welcome-icon">✦</div>
       <div class="modal-kicker">Dziennik pokładowy · 2089</div>
       <h1 id="modal-title">Gwiezdny Szlak</h1>
-      <p class="modal-copy">Ostatnia mapa galaktyki rozpadła się na pięć fragmentów. Odnajdź je na odległych planetach i stań do walki z kosmicznym strażnikiem.</p>
-      <div class="planet-list"><span class="planet-chip">01 · Lumen</span><span class="planet-chip">02 · Koral</span><span class="planet-chip">03 · Mroźnia</span><span class="planet-chip">04 · Iskra</span><span class="planet-chip">05 · Labirynt</span></div>
+      <p class="modal-copy">Ostatnia mapa galaktyki rozpadła się na dziesięć fragmentów. Odnajdź je na odległych planetach i stań do walki z kosmicznym strażnikiem.</p>
+      <div class="planet-list"><span class="planet-chip">01 · Lumen</span><span class="planet-chip">02 · Koral</span><span class="planet-chip">03 · Mroźnia</span><span class="planet-chip">04 · Iskra</span><span class="planet-chip">05 · Labirynt</span><span class="planet-chip">06 · Barykada</span><span class="planet-chip">07 · Rozbłysk</span><span class="planet-chip">08 · Skarbiec</span><span class="planet-chip">09 · Echo</span><span class="planet-chip">10 · Orbiton</span></div>
       <button class="primary-btn" id="start-game">Rozpocznij misję&nbsp; →</button>
       <p class="modal-copy" style="margin-top:14px;margin-bottom:0;font-size:10px">WASD, żeby latać · Zbliż się do planety, by wylądować</p>
     </div>

@@ -109,7 +109,7 @@
       }
       function renderPlanetSurface(index) {
         const planet = planets[index];
-        const content = `<div class="modal-kicker">${planet.kind} · sektor ${String(index + 1).padStart(2, "0")}</div><h1 id="modal-title">Lądowanie: ${planet.name}</h1><p class="modal-copy">Przejdź do świecącego fragmentu na powierzchni planety. Steruj strzałkami, WASD lub przyciskami.</p><div class="surface-grid" id="surface-grid" role="grid" aria-label="Powierzchnia planety"></div><div class="game-info" id="surface-info">Znajdź fragment mapy</div><div class="surface-controls"><button data-surface-dir="up" aria-label="W górę">↑</button><button data-surface-dir="left" aria-label="W lewo">←</button><button data-surface-dir="down" aria-label="W dół">↓</button><button data-surface-dir="right" aria-label="W prawo">→</button></div><div class="center"><button class="primary-btn" id="begin-challenge" hidden>Podejmij wyzwanie&nbsp; →</button></div>`;
+        const content = `<div class="modal-kicker">${planet.kind} · sektor ${String(index + 1).padStart(2, "0")}</div><h1 id="modal-title">Lądowanie: ${planet.name}</h1><p class="modal-copy">Zbierz fragment na powierzchni. Użyj przycisków kierunkowych, żeby się poruszać.</p><div class="surface-controls" aria-label="Sterowanie ruchem"><button data-surface-dir="up" aria-label="W górę">↑</button><button data-surface-dir="left" aria-label="W lewo">←</button><button data-surface-dir="down" aria-label="W dół">↓</button><button data-surface-dir="right" aria-label="W prawo">→</button></div><div class="surface-grid" id="surface-grid" role="grid" aria-label="Powierzchnia planety"></div><div class="game-info" id="surface-info">Znajdź fragment mapy</div><div class="center"><button class="primary-btn" id="begin-challenge" hidden>Podejmij wyzwanie&nbsp; →</button></div>`;
         setModal(content);
         const grid = document.getElementById("surface-grid");
         const info = document.getElementById("surface-info");
@@ -118,6 +118,7 @@
         const relic = { x: 6, y: 0 };
         const rocks = new Set(["1,5", "2,5", "4,4", "4,5", "2,2", "3,2"]);
         const directions = {
+          up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0],
           ArrowUp: [0, -1], w: [0, -1],
           ArrowDown: [0, 1], s: [0, 1],
           ArrowLeft: [-1, 0], a: [-1, 0],
@@ -156,7 +157,10 @@
         };
         window.addEventListener("keydown", state.gameKeyHandler);
         grid.parentElement.querySelectorAll("[data-surface-dir]").forEach(button => {
-          button.addEventListener("click", () => moveSurface(directions[button.dataset.surfaceDir]));
+          button.addEventListener("click", e => {
+            e.preventDefault();
+            moveSurface(directions[button.dataset.surfaceDir]);
+          });
         });
         challengeButton.addEventListener("click", () => {
           if (state.gameKeyHandler) window.removeEventListener("keydown", state.gameKeyHandler);
@@ -284,7 +288,7 @@
         draw();
       }
       function renderSnake() {
-        const content = `<div class="modal-kicker">Wyzwanie 02 · refleks</div><h1 id="modal-title">Gwiezdny wąż</h1><p class="modal-copy">Zjedz 7 gwiazd, by otworzyć skarbiec. Steruj strzałkami lub WASD.</p><div class="snake-board" id="snake-board"></div><div class="game-info" id="game-info">Gwiazdki: 0 / 7</div><div class="center"><button class="primary-btn" id="snake-start">Start</button></div>`;
+        const content = `<div class="modal-kicker">Wyzwanie 02 · refleks</div><h1 id="modal-title">Gwiezdny wąż</h1><p class="modal-copy">Zjedz 7 gwiazd i steruj przyciskami kierunkowymi lub klawiaturą.</p><div class="surface-controls" aria-label="Sterowanie wężem"><button data-snake-dir="up" aria-label="W górę">↑</button><button data-snake-dir="left" aria-label="W lewo">←</button><button data-snake-dir="down" aria-label="W dół">↓</button><button data-snake-dir="right" aria-label="W prawo">→</button></div><div class="snake-board" id="snake-board"></div><div class="game-info" id="game-info">Gwiazdki: 0 / 7</div><div class="center"><button class="primary-btn" id="snake-start">Start</button></div>`;
         setModal(content);
         const boardEl = document.getElementById("snake-board");
         const info = document.getElementById("game-info");
@@ -326,14 +330,21 @@
           startBtn.textContent = "W trakcie…"; startBtn.disabled = true;
           timer = setInterval(step, 135);
         }
+        function queueDirection(next) {
+          if (timer && (next.x !== -direction.x || next.y !== -direction.y)) pendingDirection = next;
+        }
         startBtn.addEventListener("click", start);
+        document.querySelectorAll("[data-snake-dir]").forEach(button => {
+          const next = { up: {x:0,y:-1}, down: {x:0,y:1}, left: {x:-1,y:0}, right: {x:1,y:0} }[button.dataset.snakeDir];
+          button.addEventListener("click", () => queueDirection(next));
+        });
         state.gameKeyHandler = function snakeKeys(e) {
           if (overlay.classList.contains("hidden") || state.activePlanet !== 1 || !timer) return;
           const dirs = { ArrowUp: {x:0,y:-1}, w: {x:0,y:-1}, ArrowDown: {x:0,y:1}, s: {x:0,y:1}, ArrowLeft: {x:-1,y:0}, a: {x:-1,y:0}, ArrowRight: {x:1,y:0}, d: {x:1,y:0} };
           const next = dirs[e.key] || dirs[e.key.toLowerCase()];
           if (next) {
             e.preventDefault();
-            if (next.x !== -direction.x || next.y !== -direction.y) pendingDirection = next;
+            queueDirection(next);
           }
         };
         window.addEventListener("keydown", state.gameKeyHandler);
@@ -454,7 +465,7 @@
           { x: 0, y: -1 }, { x: 0, y: 1 },
           { x: -1, y: 0 }, { x: 1, y: 0 }
         ];
-        const content = `<div class="modal-kicker">Wyzwanie 05 · labirynt</div><h1 id="modal-title">Pacman: gwiezdny labirynt</h1><p class="modal-copy">Zbierz wszystkie punkty. Duchy ruszają za tobą co kilka kroków, a duże kule dają chwilę ochrony. Sterowanie: strzałki lub WASD.</p><div class="pacman-board" id="pacman-board" role="grid" aria-label="Labirynt Pacmana"></div><div class="game-info" id="pacman-info"></div><div class="center"><button class="secondary-btn" id="pacman-retry" hidden>Zagraj ponownie</button></div>`;
+        const content = `<div class="modal-kicker">Wyzwanie 05 · labirynt</div><h1 id="modal-title">Pacman: gwiezdny labirynt</h1><p class="modal-copy">Zbierz wszystkie punkty i unikaj duchów. Steruj przyciskami lub klawiaturą.</p><div class="surface-controls" aria-label="Sterowanie Pacmanem"><button data-pacman-dir="up" aria-label="W górę">↑</button><button data-pacman-dir="left" aria-label="W lewo">←</button><button data-pacman-dir="down" aria-label="W dół">↓</button><button data-pacman-dir="right" aria-label="W prawo">→</button></div><div class="pacman-board" id="pacman-board" role="grid" aria-label="Labirynt Pacmana"></div><div class="game-info" id="pacman-info"></div><div class="center"><button class="secondary-btn" id="pacman-retry" hidden>Zagraj ponownie</button></div>`;
         setModal(content);
         const board = document.getElementById("pacman-board");
         const info = document.getElementById("pacman-info");
@@ -533,18 +544,8 @@
           }
         }
 
-        function handleKey(e) {
-          if (overlay.classList.contains("hidden") || state.activePlanet !== 4 || finished) return;
-          const direction = {
-            ArrowUp: directions[0], w: directions[0],
-            ArrowDown: directions[1], s: directions[1],
-            ArrowLeft: directions[2], a: directions[2],
-            ArrowRight: directions[3], d: directions[3]
-          }[e.key] || {
-            w: directions[0], s: directions[1], a: directions[2], d: directions[3]
-          }[e.key.toLowerCase()];
-          if (!direction) return;
-          e.preventDefault();
+        function move(direction) {
+          if (finished || !direction) return;
           const x = player.x + direction.x;
           const y = player.y + direction.y;
           if (maze[y]?.[x] === undefined || maze[y][x] === "#") return;
@@ -581,8 +582,27 @@
           draw();
         }
 
+        const directionByKey = {
+            ArrowUp: directions[0], w: directions[0],
+            ArrowDown: directions[1], s: directions[1],
+            ArrowLeft: directions[2], a: directions[2],
+            ArrowRight: directions[3], d: directions[3]
+        };
+        function handleKey(e) {
+          if (overlay.classList.contains("hidden") || state.activePlanet !== 4 || finished) return;
+          const direction = directionByKey[e.key] || directionByKey[e.key.toLowerCase()];
+          if (!direction) return;
+          e.preventDefault();
+          move(direction);
+        }
+
         state.gameKeyHandler = handleKey;
         window.addEventListener("keydown", state.gameKeyHandler);
+        document.querySelectorAll("[data-pacman-dir]").forEach(button => {
+          button.addEventListener("click", () => move({
+            up: directions[0], down: directions[1], left: directions[2], right: directions[3]
+          }[button.dataset.pacmanDir]));
+        });
         retryButton.addEventListener("click", () => {
           reset();
           state.gameKeyHandler = handleKey;
@@ -592,7 +612,7 @@
       }
 
       function renderPong() {
-        const content = `<div class="modal-kicker">Wyzwanie 06 · refleks</div><h1 id="modal-title">Pong: starcie o orbitę</h1><p class="modal-copy">Poruszaj paletką myszą albo strzałkami. Kto pierwszy zdobędzie 5 punktów, wygrywa.</p><canvas class="arcade-canvas" id="pong-canvas" width="480" height="300" aria-label="Plansza Pong"></canvas><div class="game-info" id="pong-info"></div><div class="center"><button class="secondary-btn" id="pong-retry" hidden>Zagraj ponownie</button></div>`;
+        const content = `<div class="modal-kicker">Wyzwanie 06 · refleks</div><h1 id="modal-title">Pong: starcie o orbitę</h1><p class="modal-copy">Przeciągaj paletkę lub użyj przycisków. Kto pierwszy zdobędzie 5 punktów, wygrywa.</p><div class="arcade-controls"><button data-pong-dir="left" aria-label="Paletka w lewo">←</button><button data-pong-dir="right" aria-label="Paletka w prawo">→</button></div><canvas class="arcade-canvas" id="pong-canvas" width="480" height="300" aria-label="Plansza Pong"></canvas><div class="game-info" id="pong-info"></div><div class="center"><button class="secondary-btn" id="pong-retry" hidden>Zagraj ponownie</button></div>`;
         setModal(content);
         const canvas = document.getElementById("pong-canvas");
         const c = canvas.getContext("2d");
@@ -637,6 +657,9 @@
           if (e.key === "ArrowRight" || e.key.toLowerCase() === "d") { e.preventDefault(); playerX = Math.min(420, playerX + 24); }
         };
         window.addEventListener("keydown", state.gameKeyHandler);
+        document.querySelectorAll("[data-pong-dir]").forEach(button => button.addEventListener("click", () => {
+          playerX = Math.max(0, Math.min(420, playerX + (button.dataset.pongDir === "left" ? -35 : 35)));
+        }));
         retry.addEventListener("click", () => {
           playerScore = 0; cpuScore = 0; playerX = 210; cpuX = 210; ended = false; retry.hidden = true; rally(-1); draw();
           timer = setInterval(tick, 20);
@@ -645,7 +668,7 @@
       }
 
       function renderBreakout() {
-        const content = `<div class="modal-kicker">Wyzwanie 07 · zręczność</div><h1 id="modal-title">Arkanoid: rozbij kryształy</h1><p class="modal-copy">Odbij piłkę paletką i zniszcz wszystkie cegły. Steruj myszą lub strzałkami.</p><canvas class="arcade-canvas" id="breakout-canvas" width="480" height="320" aria-label="Plansza Arkanoida"></canvas><div class="game-info" id="breakout-info"></div><div class="center"><button class="secondary-btn" id="breakout-retry" hidden>Zagraj ponownie</button></div>`;
+        const content = `<div class="modal-kicker">Wyzwanie 07 · zręczność</div><h1 id="modal-title">Arkanoid: rozbij kryształy</h1><p class="modal-copy">Odbij piłkę paletką. Przeciągaj ją lub użyj przycisków.</p><div class="arcade-controls"><button data-breakout-dir="left" aria-label="Paletka w lewo">←</button><button data-breakout-dir="right" aria-label="Paletka w prawo">→</button></div><canvas class="arcade-canvas" id="breakout-canvas" width="480" height="320" aria-label="Plansza Arkanoida"></canvas><div class="game-info" id="breakout-info"></div><div class="center"><button class="secondary-btn" id="breakout-retry" hidden>Zagraj ponownie</button></div>`;
         setModal(content);
         const canvas = document.getElementById("breakout-canvas");
         const c = canvas.getContext("2d");
@@ -701,6 +724,9 @@
           if (e.key === "ArrowRight" || e.key.toLowerCase() === "d") { e.preventDefault(); paddleX = Math.min(410, paddleX + 24); }
         };
         window.addEventListener("keydown", state.gameKeyHandler);
+        document.querySelectorAll("[data-breakout-dir]").forEach(button => button.addEventListener("click", () => {
+          paddleX = Math.max(0, Math.min(410, paddleX + (button.dataset.breakoutDir === "left" ? -35 : 35)));
+        }));
         retry.addEventListener("click", () => {
           clearInterval(timer); reset();
           timer = setInterval(tick, 20);
@@ -709,7 +735,7 @@
       }
 
       function renderInvaders() {
-        const content = `<div class="modal-kicker">Wyzwanie 10 · obrona</div><h1 id="modal-title">Space Invaders: obrona Orbitonu</h1><p class="modal-copy">Poruszaj się strzałkami lub A/D i strzelaj spacją. Nie pozwól flocie dotrzeć na dół.</p><canvas class="arcade-canvas" id="invaders-canvas" width="480" height="320" aria-label="Plansza Space Invaders"></canvas><div class="arcade-controls"><button data-invaders-key="ArrowLeft" aria-label="W lewo">←</button><button data-invaders-key=" " aria-label="Strzelaj">●</button><button data-invaders-key="ArrowRight" aria-label="W prawo">→</button></div><div class="game-info" id="invaders-info"></div><div class="center"><button class="secondary-btn" id="invaders-retry" hidden>Zagraj ponownie</button></div>`;
+        const content = `<div class="modal-kicker">Wyzwanie 10 · obrona</div><h1 id="modal-title">Space Invaders: obrona Orbitonu</h1><p class="modal-copy">Poruszaj się strzałkami lub A/D i strzelaj spacją. Nie pozwól flocie dotrzeć na dół.</p><div class="arcade-controls"><button data-invaders-key="ArrowLeft" aria-label="W lewo">←</button><button data-invaders-key=" " aria-label="Strzelaj">●</button><button data-invaders-key="ArrowRight" aria-label="W prawo">→</button></div><canvas class="arcade-canvas" id="invaders-canvas" width="480" height="320" aria-label="Plansza Space Invaders"></canvas><div class="game-info" id="invaders-info"></div><div class="center"><button class="secondary-btn" id="invaders-retry" hidden>Zagraj ponownie</button></div>`;
         setModal(content);
         const canvas = document.getElementById("invaders-canvas");
         const c = canvas.getContext("2d");
@@ -776,7 +802,7 @@
       }
 
       function renderSokoban() {
-        const content = `<div class="modal-kicker">Wyzwanie 08 · łamigłówka</div><h1 id="modal-title">Sokoban: skarbiec</h1><p class="modal-copy">Przesuń wszystkie trzy skrzynie na złote pola. Skrzyń nie można ciągnąć. Steruj strzałkami, WASD lub przyciskami.</p><div class="sokoban-board" id="sokoban-board" role="grid" aria-label="Plansza Sokoban"></div><div class="game-info" id="sokoban-info">Skrzynie na celach: 0 / 3</div><div class="surface-controls"><button data-sokoban-dir="up" aria-label="W górę">↑</button><button data-sokoban-dir="left" aria-label="W lewo">←</button><button data-sokoban-dir="down" aria-label="W dół">↓</button><button data-sokoban-dir="right" aria-label="W prawo">→</button></div><div class="center"><button class="secondary-btn" id="sokoban-reset">Zacznij od nowa</button></div>`;
+        const content = `<div class="modal-kicker">Wyzwanie 08 · łamigłówka</div><h1 id="modal-title">Sokoban: skarbiec</h1><p class="modal-copy">Przesuń wszystkie trzy skrzynie na złote pola. Skrzyń nie można ciągnąć. Steruj przyciskami lub klawiaturą.</p><div class="surface-controls"><button data-sokoban-dir="up" aria-label="W górę">↑</button><button data-sokoban-dir="left" aria-label="W lewo">←</button><button data-sokoban-dir="down" aria-label="W dół">↓</button><button data-sokoban-dir="right" aria-label="W prawo">→</button></div><div class="sokoban-board" id="sokoban-board" role="grid" aria-label="Plansza Sokoban"></div><div class="game-info" id="sokoban-info">Skrzynie na celach: 0 / 3</div><div class="center"><button class="secondary-btn" id="sokoban-reset">Zacznij od nowa</button></div>`;
         setModal(content);
         const board = document.getElementById("sokoban-board");
         const info = document.getElementById("sokoban-info");
@@ -872,12 +898,17 @@
       }
 
       function startBoss() {
-        const content = `<div class="modal-kicker">Ostatnie starcie · nieznany obiekt</div><h1 id="modal-title">Strażnik pustki</h1><p class="modal-copy">To on rozbił mapę. Unikaj jego salw, śledź jego ruchy i odpowiedz ogniem!</p><div class="boss-arena" id="boss-arena"><div class="boss-health"><div class="boss-health-label"><span>STRAŻNIK PUSTKI</span><span id="boss-percent">100%</span></div><div class="boss-health-track"><div class="boss-health-fill" id="boss-health-fill"></div></div><div class="player-health"><div class="boss-health-label"><span>OSŁONY TWOJEGO STATKU</span><span id="player-percent">100%</span></div><div class="boss-health-track"><div class="boss-health-fill" id="player-health-fill"></div></div></div></div><div class="boss-sprite">✹</div><div class="pilot" id="pilot"><svg viewBox="0 0 52 64" aria-label="Statek kosmiczny"><path d="M26 3 34 22 49 34 39 38 36 52 26 47 16 52 13 38 3 34 18 22Z" fill="#b9fff4" stroke="#66f2e3" stroke-width="2"/><path d="M26 9 30 27 26 33 22 27Z" fill="#7488ff"/><path d="M18 45 13 55 21 51M34 45 39 55 31 51" fill="#7694ff"/><path d="M21 53 26 61 31 53" fill="#ffb366"/></svg></div></div><div class="boss-hint">← → / A D poruszaj się &nbsp;·&nbsp; SPACJA strzelaj</div><div class="game-info" id="boss-info">Unikaj potrójnych salw i zniszcz statek strażnika.</div>`;
+        const content = `<div class="modal-kicker">Ostatnie starcie · nieznany obiekt</div><h1 id="modal-title">Strażnik pustki</h1><p class="modal-copy">Unikaj salw i odpowiedz ogniem. Użyj przycisków albo klawiatury.</p><div class="arcade-controls"><button data-boss-key="ArrowLeft" aria-label="Porusz w lewo">←</button><button data-boss-key=" " aria-label="Strzelaj">●</button><button data-boss-key="ArrowRight" aria-label="Porusz w prawo">→</button></div><div class="boss-arena" id="boss-arena"><div class="boss-health"><div class="boss-health-label"><span>STRAŻNIK PUSTKI</span><span id="boss-percent">100%</span></div><div class="boss-health-track"><div class="boss-health-fill" id="boss-health-fill"></div></div><div class="player-health"><div class="boss-health-label"><span>OSŁONY TWOJEGO STATKU</span><span id="player-percent">100%</span></div><div class="boss-health-track"><div class="boss-health-fill" id="player-health-fill"></div></div></div></div><div class="boss-sprite">✹</div><div class="pilot" id="pilot"><svg viewBox="0 0 52 64" aria-label="Statek kosmiczny"><path d="M26 3 34 22 49 34 39 38 36 52 26 47 16 52 13 38 3 34 18 22Z" fill="#b9fff4" stroke="#66f2e3" stroke-width="2"/><path d="M26 9 30 27 26 33 22 27Z" fill="#7488ff"/><path d="M18 45 13 55 21 51M34 45 39 55 31 51" fill="#7694ff"/><path d="M21 53 26 61 31 53" fill="#ffb366"/></svg></div></div><div class="boss-hint">Przytrzymaj przyciski, aby sterować statkiem.</div><div class="game-info" id="boss-info">Unikaj potrójnych salw i zniszcz statek strażnika.</div>`;
         setModal(content, true);
         const arena = document.getElementById("boss-arena");
         const pilot = document.getElementById("pilot");
         const bossMaxHp = 120, playerMaxHp = 8 + Math.floor(state.completed.size / 2);
         let bossHp = bossMaxHp, playerHp = playerMaxHp, x = 50, bossDirection = 1, shots = [], bolts = [], fireCooldown = 0, tick = 0;
+        document.querySelectorAll("[data-boss-key]").forEach(button => {
+          const key = button.dataset.bossKey;
+          button.addEventListener("pointerdown", e => { e.preventDefault(); keys.add(key); });
+          for (const eventName of ["pointerup", "pointerleave", "pointercancel"]) button.addEventListener(eventName, () => keys.delete(key));
+        });
         function spawnShot() {
           const el = document.createElement("i"); el.className = "laser"; el.style.left = `${x}%`; arena.appendChild(el); shots.push({el, y: arena.clientHeight - 47});
         }

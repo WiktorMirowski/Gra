@@ -163,6 +163,7 @@
       box-shadow: 0 30px 100px rgba(0,0,0,.58), inset 0 1px rgba(255,255,255,.04);
     }
     .modal.wide { width: min(100%, 650px); }
+    .modal-quit { margin-top: 16px; }
     .modal-close {
       position: absolute;
       top: 15px;
@@ -276,8 +277,8 @@
 
     .surface-grid {
       display: grid;
-      width: min(100%, 300px);
-      grid-template-columns: repeat(7, 1fr);
+      width: min(100%, 360px);
+      grid-template-columns: repeat(9, 1fr);
       gap: 4px;
       margin: 14px auto;
       padding: 6px;

@@ -27,7 +27,7 @@
         size: Math.random() * 1.8 + .35, alpha: Math.random() * .7 + .2,
         phase: Math.random() * Math.PI * 2
       }));
-      const state = { started: false, paused: true, completed: new Set(), activePlanet: null, bossUnlocked: false, bossWon: false, minimapUnlocked: false, lastTime: 0, encounterCooldown: 0, gameKeyHandler: null };
+      const state = { started: false, paused: true, completed: new Set(), activePlanet: null, bossUnlocked: false, bossWon: false, minimapUnlocked: false, lastTime: 0, encounterCooldown: 0, gameKeyHandler: null, gameCleanup: null, gameTimeouts: new Set() };
       let toastTimer;
       let bossTimer;
 
@@ -68,10 +68,40 @@
         clearTimeout(toastTimer);
         toastTimer = setTimeout(() => toast.classList.remove("show"), 2400);
       }
+      function scheduleGameTimeout(callback, delay) {
+        let timer;
+        timer = setTimeout(() => {
+          state.gameTimeouts.delete(timer);
+          callback();
+        }, delay);
+        state.gameTimeouts.add(timer);
+        return timer;
+      }
+      function clearGameTimeout(timer) {
+        clearTimeout(timer);
+        state.gameTimeouts.delete(timer);
+      }
       function setModal(content, wide = false) {
         clearInterval(bossTimer);
+        if (state.gameCleanup) {
+          state.gameCleanup();
+          state.gameCleanup = null;
+        }
+        for (const timer of state.gameTimeouts) clearTimeout(timer);
+        state.gameTimeouts.clear();
+        if (state.gameKeyHandler) {
+          window.removeEventListener("keydown", state.gameKeyHandler);
+          state.gameKeyHandler = null;
+        }
         modal.className = `modal${wide ? " wide" : ""}`;
         modal.innerHTML = content;
+        if (state.activePlanet !== null) {
+          const exit = document.createElement("div");
+          exit.className = "center modal-quit";
+          exit.innerHTML = '<button class="secondary-btn" id="quit-planet">Opuść planetę</button>';
+          modal.appendChild(exit);
+          document.getElementById("quit-planet").addEventListener("click", quitPlanet);
+        }
         overlay.classList.remove("hidden");
         state.paused = true;
       }
@@ -80,15 +110,41 @@
         state.paused = false;
         keys.clear();
       }
+      function quitPlanet() {
+        const index = state.activePlanet;
+        if (index === null) return;
+        if (state.gameCleanup) {
+          state.gameCleanup();
+          state.gameCleanup = null;
+        }
+        if (state.gameKeyHandler) {
+          window.removeEventListener("keydown", state.gameKeyHandler);
+          state.gameKeyHandler = null;
+        }
+        for (const timer of state.gameTimeouts) clearTimeout(timer);
+        state.gameTimeouts.clear();
+        const planet = planets[index];
+        const dx = planet.x - boss.x, dy = planet.y - boss.y;
+        const distance = Math.hypot(dx, dy) || 1;
+        const departureDistance = planet.r + 160;
+        ship.x = Math.max(45, Math.min(world.width - 45, planet.x + dx / distance * departureDistance));
+        ship.y = Math.max(45, Math.min(world.height - 45, planet.y + dy / distance * departureDistance));
+        ship.vx = 0;
+        ship.vy = 0;
+        state.activePlanet = null;
+        state.encounterCooldown = 2;
+        closeModal();
+        showToast("Opuściłeś planetę — możesz szukać kolejnych światów.");
+      }
       function updateProgress() {
         const count = state.completed.size;
         document.getElementById("progress-count").textContent = `${count} / ${planets.length}`;
         document.getElementById("progress-fill").style.width = `${count / planets.length * 100}%`;
         document.querySelectorAll(".planet-dot").forEach((dot, i) => dot.classList.toggle("done", state.completed.has(i)));
-        if (count > 0 && !state.minimapUnlocked) {
+        if (count >= 3 && !state.minimapUnlocked) {
           state.minimapUnlocked = true;
           document.getElementById("minimap").hidden = false;
-          showToast("Ulepszenie odblokowane: skaner planet!");
+          showToast("Ulepszenie odblokowane: skaner planet — 3 światy zbadane!");
         }
         if (count > 0 && count % 2 === 0) showToast("Ulepszenie statku: wzmocnione osłony i szybsze działko!");
         if (count === planets.length && !state.bossUnlocked) {
@@ -109,14 +165,16 @@
       }
       function renderPlanetSurface(index) {
         const planet = planets[index];
-        const content = `<div class="modal-kicker">${planet.kind} · sektor ${String(index + 1).padStart(2, "0")}</div><h1 id="modal-title">Lądowanie: ${planet.name}</h1><p class="modal-copy">Zbierz fragment na powierzchni. Użyj przycisków kierunkowych, żeby się poruszać.</p><div class="surface-controls" aria-label="Sterowanie ruchem"><button data-surface-dir="up" aria-label="W górę">↑</button><button data-surface-dir="left" aria-label="W lewo">←</button><button data-surface-dir="down" aria-label="W dół">↓</button><button data-surface-dir="right" aria-label="W prawo">→</button></div><div class="surface-grid" id="surface-grid" role="grid" aria-label="Powierzchnia planety"></div><div class="game-info" id="surface-info">Znajdź fragment mapy</div><div class="center"><button class="primary-btn" id="begin-challenge" hidden>Podejmij wyzwanie&nbsp; →</button></div>`;
+        const content = `<div class="modal-kicker">${planet.kind} · sektor ${String(index + 1).padStart(2, "0")}</div><h1 id="modal-title">Lądowanie: ${planet.name}</h1><p class="modal-copy">Znajdź fragment w labiryncie powierzchni. Użyj przycisków kierunkowych.</p><div class="surface-controls" aria-label="Sterowanie ruchem"><button data-surface-dir="up" aria-label="W górę">↑</button><button data-surface-dir="left" aria-label="W lewo">←</button><button data-surface-dir="down" aria-label="W dół">↓</button><button data-surface-dir="right" aria-label="W prawo">→</button></div><div class="surface-grid" id="surface-grid" role="grid" aria-label="Powierzchnia planety"></div><div class="game-info" id="surface-info">Znajdź fragment mapy</div><div class="center"><button class="primary-btn" id="begin-challenge" hidden>Podejmij wyzwanie&nbsp; →</button></div>`;
         setModal(content);
         const grid = document.getElementById("surface-grid");
         const info = document.getElementById("surface-info");
         const challengeButton = document.getElementById("begin-challenge");
-        const player = { x: 0, y: 6 };
-        const relic = { x: 6, y: 0 };
-        const rocks = new Set(["1,5", "2,5", "4,4", "4,5", "2,2", "3,2"]);
+        const size = 9;
+        const player = { x: 0, y: size - 1 };
+        const relic = { x: size - 1, y: 0 };
+        let rocks = new Set();
+        let relicFound = false;
         const directions = {
           up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0],
           ArrowUp: [0, -1], w: [0, -1],
@@ -124,9 +182,35 @@
           ArrowLeft: [-1, 0], a: [-1, 0],
           ArrowRight: [1, 0], d: [1, 0]
         };
+        function findSurfacePath() {
+          const queue = [{ x: player.x, y: player.y }];
+          const visited = new Set([`${player.x},${player.y}`]);
+          while (queue.length) {
+            const current = queue.shift();
+            if (current.x === relic.x && current.y === relic.y) return true;
+            for (const [dx, dy] of Object.values(directions)) {
+              const x = current.x + dx, y = current.y + dy;
+              const key = `${x},${y}`;
+              if (x < 0 || x >= size || y < 0 || y >= size || rocks.has(key) || visited.has(key)) continue;
+              visited.add(key);
+              queue.push({ x, y });
+            }
+          }
+          return false;
+        }
+        let hasSurfacePath = false;
+        for (let attempt = 0; attempt < 100 && !hasSurfacePath; attempt++) {
+          rocks = new Set();
+          for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
+            if ((x === player.x && y === player.y) || (x === relic.x && y === relic.y)) continue;
+            if (Math.random() < .24) rocks.add(`${x},${y}`);
+          }
+          hasSurfacePath = findSurfacePath();
+        }
+        if (!hasSurfacePath) rocks.clear();
         function drawSurface() {
           grid.innerHTML = "";
-          for (let y = 0; y < 7; y++) for (let x = 0; x < 7; x++) {
+          for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
             const cell = document.createElement("span");
             cell.className = "surface-cell";
             if (rocks.has(`${x},${y}`)) { cell.classList.add("rock"); cell.textContent = "◆"; }
@@ -134,20 +218,20 @@
             if (x === player.x && y === player.y) { cell.classList.add("explorer"); cell.textContent = "▲"; }
             grid.appendChild(cell);
           }
-          const found = player.x === relic.x && player.y === relic.y;
-          info.textContent = found ? "Fragment odnaleziony! Podejmij wyzwanie planety." : "Znajdź fragment mapy";
-          challengeButton.hidden = !found;
+          info.textContent = relicFound ? "Fragment odnaleziony! Możesz rozpocząć grę planety." : "Znajdź fragment mapy";
+          challengeButton.hidden = !relicFound;
         }
         function moveSurface(direction) {
           if (!direction) return;
           const x = player.x + direction[0];
           const y = player.y + direction[1];
-          if (x < 0 || x >= 7 || y < 0 || y >= 7 || rocks.has(`${x},${y}`)) return;
+          if (x < 0 || x >= size || y < 0 || y >= size || rocks.has(`${x},${y}`)) return;
           player.x = x;
           player.y = y;
+          if (x === relic.x && y === relic.y) relicFound = true;
           drawSurface();
         }
-        state.gameKeyHandler = e => {
+        const surfaceKeyHandler = e => {
           if (overlay.classList.contains("hidden") || state.activePlanet !== index) return;
           const key = e.key.length === 1 ? e.key.toLowerCase() : e.key;
           if (directions[key]) {
@@ -155,7 +239,9 @@
             moveSurface(directions[key]);
           }
         };
-        window.addEventListener("keydown", state.gameKeyHandler);
+        state.gameKeyHandler = surfaceKeyHandler;
+        window.addEventListener("keydown", surfaceKeyHandler);
+        state.gameCleanup = () => window.removeEventListener("keydown", surfaceKeyHandler);
         grid.parentElement.querySelectorAll("[data-surface-dir]").forEach(button => {
           button.addEventListener("click", e => {
             e.preventDefault();
@@ -163,8 +249,7 @@
           });
         });
         challengeButton.addEventListener("click", () => {
-          if (state.gameKeyHandler) window.removeEventListener("keydown", state.gameKeyHandler);
-          state.gameKeyHandler = null;
+          if (!relicFound) return;
           startMinigame(planet.game);
         });
         drawSurface();
@@ -179,12 +264,14 @@
         state.completed.add(index);
         updateProgress();
         const planet = planets[index];
-        const reward = state.completed.size === 1
+        const reward = state.completed.size === 3
           ? "Odblokowano skaner planet — minimapa jest teraz widoczna w rogu."
-          : "Fragment wzmacnia osłony, działko i silniki twojego statku.";
+          : state.completed.size % 2 === 0
+            ? "Fragment wzmacnia osłony, działko i silniki twojego statku."
+            : "Fragment mapy został dodany do dziennika misji.";
+        state.activePlanet = null;
         setModal(`<div class="center"><div class="win-icon">✧</div><div class="modal-kicker">Fragment mapy odzyskany</div><h1 id="modal-title">${planet.name} — zaliczona!</h1><p class="modal-copy">Dobra robota, kapitanie. ${reward}</p><button class="primary-btn" id="continue-flight">Wracaj do lotu&nbsp; →</button></div>`);
         document.getElementById("continue-flight").addEventListener("click", closeModal);
-        state.activePlanet = null;
         state.encounterCooldown = 1.4;
       }
       function startMinigame(game) {
@@ -229,7 +316,7 @@
               if (result) return finish(result);
               busy = true;
               document.getElementById("game-info").textContent = "Komputer myśli…";
-              turnTimer = setTimeout(() => {
+              turnTimer = scheduleGameTimeout(() => {
                 const winningMove = findWinningMove(board, "○");
                 const blockingMove = findWinningMove(board, "✕");
                 let move = winningMove ?? blockingMove;
@@ -261,12 +348,12 @@
           const resetButton = document.getElementById("reset-ttt");
           if (result === "✕") {
             info.textContent = "Wygrana! Strażnik uznaje twoje umiejętności.";
-            setTimeout(completePlanet, 850);
+            scheduleGameTimeout(completePlanet, 850);
           } else if (result === "draw") {
             drawStreak++;
             if (drawStreak >= 3) {
               info.textContent = "Trzy remisy z rzędu! Strażnik przepuszcza cię dalej.";
-              setTimeout(completePlanet, 850);
+              scheduleGameTimeout(completePlanet, 850);
             } else {
               info.textContent = `Remis ${drawStreak} / 3. Zagraj ponownie, by utrzymać serię remisów.`;
               resetButton.textContent = `Remis ${drawStreak}/3 — zagraj ponownie`;
@@ -278,13 +365,14 @@
           }
         }
         document.getElementById("reset-ttt").addEventListener("click", () => {
-          clearTimeout(turnTimer);
+          clearGameTimeout(turnTimer);
           board = Array(9).fill("");
           busy = false;
           draw();
           document.getElementById("game-info").textContent = `Twój ruch · ✕${drawStreak ? ` · remisy ${drawStreak}/3` : ""}`;
           document.getElementById("reset-ttt").textContent = "Zagraj ponownie";
         });
+        state.gameCleanup = () => clearGameTimeout(turnTimer);
         draw();
       }
       function renderSnake() {
@@ -318,7 +406,7 @@
           snake.unshift(head);
           if (head.x === food.x && head.y === food.y) {
             score++;
-            if (score >= 7) { clearInterval(timer); over = true; draw(); setTimeout(completePlanet, 500); return; }
+            if (score >= 7) { clearInterval(timer); over = true; draw(); scheduleGameTimeout(completePlanet, 500); return; }
             placeFood();
           } else snake.pop();
           draw();
@@ -348,6 +436,7 @@
           }
         };
         window.addEventListener("keydown", state.gameKeyHandler);
+        state.gameCleanup = () => clearInterval(timer);
       }
       function renderMemory() {
         const symbols = ["✦","☾","✧","◈","✦","☾","✧","◈"].sort(() => Math.random() - .5);
@@ -372,8 +461,8 @@
                 board.children[a].classList.add("matched"); board.children[b].classList.add("matched");
                 document.getElementById("game-info").textContent = `Pary: ${matched.size / 2} / 4`;
                 revealed = []; locked = false;
-                if (matched.size === symbols.length) setTimeout(completePlanet, 550);
-              } else setTimeout(() => {
+                if (matched.size === symbols.length) scheduleGameTimeout(completePlanet, 550);
+              } else scheduleGameTimeout(() => {
                 [a,b].forEach(n => { board.children[n].classList.remove("revealed"); board.children[n].setAttribute("aria-label", `Karta ${n + 1}, zakryta`); });
                 revealed = []; locked = false;
               }, 700);
@@ -400,7 +489,7 @@
         function finishDodge(won) {
           clearInterval(timer); clearInterval(spawnTimer); timer = null; ended = true;
           rocks.forEach(r => r.el.remove()); rocks = [];
-          if (won) { info.textContent = "Wyczyn! Asteroidy nie miały z tobą szans."; setTimeout(completePlanet, 650); }
+          if (won) { info.textContent = "Wyczyn! Asteroidy nie miały z tobą szans."; scheduleGameTimeout(completePlanet, 650); }
           else { info.textContent = "Uderzenie! Spróbuj jeszcze raz."; button.textContent = "Spróbuj ponownie"; button.disabled = false; }
         }
         function tick() {
@@ -440,6 +529,12 @@
           }
         };
         window.addEventListener("keydown", state.gameKeyHandler);
+        state.gameCleanup = () => {
+          clearInterval(timer);
+          clearInterval(spawnTimer);
+          rocks.forEach(rock => rock.el.remove());
+          rocks = [];
+        };
       }
 
       function renderPacman() {
@@ -537,7 +632,7 @@
           state.gameKeyHandler = null;
           if (won) {
             info.textContent = "Labirynt ukończony! Wszystkie punkty zebrane.";
-            setTimeout(completePlanet, 650);
+            scheduleGameTimeout(completePlanet, 650);
           } else {
             info.textContent = "Duch cię złapał. Spróbuj jeszcze raz!";
             retryButton.hidden = false;
@@ -637,7 +732,7 @@
         }
         function finish(won) {
           ended = true; clearInterval(timer); timer = null;
-          if (won) { info.textContent = "Wygrana! Przeciwnik opuszcza orbitę."; setTimeout(completePlanet, 650); }
+          if (won) { info.textContent = "Wygrana! Przeciwnik opuszcza orbitę."; scheduleGameTimeout(completePlanet, 650); }
           else { info.textContent = "Komputer wygrał. Spróbuj jeszcze raz!"; retry.hidden = false; }
         }
         function tick() {
@@ -676,6 +771,7 @@
           timer = setInterval(tick, 20);
         });
         rally(-1); draw(); timer = setInterval(tick, 20);
+        state.gameCleanup = () => clearInterval(timer);
       }
 
       function renderBreakout() {
@@ -703,7 +799,7 @@
         }
         function finish(won) {
           ended = true; clearInterval(timer); timer = null;
-          if (won) { info.textContent = "Wszystkie kryształy rozbite!"; setTimeout(completePlanet, 650); }
+          if (won) { info.textContent = "Wszystkie kryształy rozbite!"; scheduleGameTimeout(completePlanet, 650); }
           else { info.textContent = "Piłka spadła. Spróbuj ponownie!"; retry.hidden = false; }
         }
         function tick() {
@@ -765,6 +861,7 @@
           timer = setInterval(tick, 20);
         });
         reset(); timer = setInterval(tick, 20);
+        state.gameCleanup = () => clearInterval(timer);
       }
 
       function renderInvaders() {
@@ -792,7 +889,7 @@
         }
         function finish(won) {
           ended = true; clearInterval(timer); timer = null;
-          if (won) { info.textContent = "Flota odparta! Orbiton jest bezpieczny."; setTimeout(completePlanet, 650); }
+          if (won) { info.textContent = "Flota odparta! Orbiton jest bezpieczny."; scheduleGameTimeout(completePlanet, 650); }
           else { info.textContent = "Najeźdźcy przedarli się przez obronę. Spróbuj ponownie."; retry.hidden = false; }
         }
         function tick() {
@@ -841,6 +938,10 @@
         });
         retry.addEventListener("click", () => { reset(); timer = setInterval(tick, 25); });
         reset(); timer = setInterval(tick, 25);
+        state.gameCleanup = () => {
+          clearInterval(timer);
+          keys.delete("ArrowLeft"); keys.delete("ArrowRight"); keys.delete(" ");
+        };
       }
 
       function renderSokoban() {
@@ -880,7 +981,7 @@
           player = { x, y };
           draw();
           if (boxes.every(item => goals.has(`${item.x},${item.y}`))) {
-            finished = true; resetButton.disabled = true; info.textContent = "Wszystkie skrzynie na miejscu!"; setTimeout(completePlanet, 650);
+            finished = true; resetButton.disabled = true; info.textContent = "Wszystkie skrzynie na miejscu!"; scheduleGameTimeout(completePlanet, 650);
           }
         }
         state.gameKeyHandler = e => {
@@ -905,14 +1006,14 @@
         let inputIndex = 0, playing = false, finished = false;
         function flash(index, duration = 340) {
           buttons[index].classList.add("active");
-          setTimeout(() => buttons[index].classList.remove("active"), duration);
+          scheduleGameTimeout(() => buttons[index].classList.remove("active"), duration);
         }
         function showSequence() {
           playing = true; inputIndex = 0;
           info.textContent = `Runda ${sequence.length} / 6 · obserwuj`;
-          sequence.forEach((color, i) => setTimeout(() => {
+          sequence.forEach((color, i) => scheduleGameTimeout(() => {
             if (!finished) flash(color, 330);
-            if (i === sequence.length - 1) setTimeout(() => { playing = false; info.textContent = `Runda ${sequence.length} / 6 · twoja kolej`; }, 420);
+            if (i === sequence.length - 1) scheduleGameTimeout(() => { playing = false; info.textContent = `Runda ${sequence.length} / 6 · twoja kolej`; }, 420);
           }, 550 + i * 650));
         }
         buttons.forEach((button, index) => button.addEventListener("click", () => {
@@ -922,18 +1023,18 @@
             playing = true;
             info.textContent = "Pomyłka! Sekwencja zaczyna się od nowa.";
             sequence = Array.from({ length: 2 }, () => Math.floor(Math.random() * 4));
-            setTimeout(showSequence, 700);
+            scheduleGameTimeout(showSequence, 700);
             return;
           }
           inputIndex++;
           if (inputIndex === sequence.length) {
             if (sequence.length >= 6) {
-              finished = true; info.textContent = "Sekwencja opanowana!"; setTimeout(completePlanet, 650);
+              finished = true; info.textContent = "Sekwencja opanowana!"; scheduleGameTimeout(completePlanet, 650);
               return;
             }
             sequence.push(Math.floor(Math.random() * 4));
             playing = true;
-            setTimeout(showSequence, 650);
+            scheduleGameTimeout(showSequence, 650);
           }
         }));
         showSequence();

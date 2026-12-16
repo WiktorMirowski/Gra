@@ -101,6 +101,24 @@
     }
     .location-card { min-width: 150px; padding: 11px 14px; border-radius: 13px; text-align: right; }
     .location-name { margin-top: 4px; font-size: 13px; font-weight: 600; }
+    .flight-pad { display: none; }
+    .flight-key {
+      display: grid;
+      width: 44px;
+      height: 44px;
+      place-items: center;
+      border: 1px solid rgba(147, 231, 245, .3);
+      border-radius: 13px;
+      color: #e5ffff;
+      background: linear-gradient(145deg, rgba(33, 55, 87, .88), rgba(11, 17, 39, .9));
+      box-shadow: inset 0 1px rgba(255,255,255,.1), 0 7px 18px rgba(0,0,0,.24);
+      font-size: 18px;
+      touch-action: none;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    .flight-key:active, .flight-key.pressed { border-color: var(--cyan); color: var(--cyan); background: rgba(36, 104, 119, .72); transform: scale(.94); }
+    .flight-key:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
     .toast {
       position: fixed;
       z-index: 3;
@@ -377,6 +395,22 @@
       .location-card { min-width: 105px; padding: 9px 10px; }
       .key { min-width: 21px; height: 21px; font-size: 9px; }
       .minimap { right: 15px; bottom: 100px; width: 150px; }
+      .flight-pad {
+        position: fixed;
+        z-index: 2;
+        bottom: 94px;
+        left: 10px;
+        display: grid;
+        grid-template: repeat(3, 44px) / repeat(3, 44px);
+        gap: 3px;
+        pointer-events: none;
+      }
+      .flight-key { pointer-events: auto; }
+      .flight-up { grid-area: 1 / 2; }
+      .flight-left { grid-area: 2 / 1; }
+      .flight-down { grid-area: 2 / 2; }
+      .flight-right { grid-area: 2 / 3; }
+      .flight-boost { grid-area: 3 / 2; color: #ffc879; }
     }
     @media (max-width: 390px) {
       .progress-card { width: 140px; }

@@ -22,11 +22,19 @@
       ];
       const ship = { x: boss.x, y: boss.y + 1050, vx: 0, vy: 0, angle: -Math.PI / 2 };
       const camera = { x: 0, y: 0 };
-      const stars = Array.from({ length: 720 }, () => ({
+      const stars = Array.from({ length: 1450 }, () => ({
         x: Math.random() * world.width, y: Math.random() * world.height,
         size: Math.random() * 1.8 + .35, alpha: Math.random() * .7 + .2,
         phase: Math.random() * Math.PI * 2
       }));
+      const nebulae = [
+        { x: 790, y: 820, radius: 1050, color: "77, 82, 205", alpha: .19, phase: .4 },
+        { x: 2120, y: 1900, radius: 1200, color: "24, 132, 157", alpha: .17, phase: 1.8 },
+        { x: 2860, y: 3060, radius: 920, color: "93, 52, 174", alpha: .2, phase: 2.9 },
+        { x: 4200, y: 1190, radius: 1050, color: "156, 57, 123", alpha: .18, phase: 4.1 },
+        { x: 4570, y: 3420, radius: 900, color: "26, 122, 151", alpha: .17, phase: 5.2 },
+        { x: 1080, y: 3580, radius: 780, color: "105, 68, 176", alpha: .16, phase: 6.1 }
+      ];
       const state = { started: false, paused: true, completed: new Set(), activePlanet: null, bossUnlocked: false, bossWon: false, minimapUnlocked: false, lastTime: 0, encounterCooldown: 0, gameKeyHandler: null, gameCleanup: null, gameTimeouts: new Set() };
       let toastTimer;
       let bossTimer;
@@ -1156,6 +1164,25 @@
         ctx.shadowBlur = 34;
         ctx.beginPath(); ctx.arc(p.x, p.y, r, 0, Math.PI * 2); ctx.fillStyle = gradient; ctx.fill();
         ctx.shadowBlur = 0;
+        ctx.save();
+        ctx.beginPath(); ctx.arc(p.x, p.y, r, 0, Math.PI * 2); ctx.clip();
+        const shade = ctx.createRadialGradient(p.x - r * .35, p.y - r * .42, r * .08, p.x + r * .16, p.y + r * .18, r * 1.1);
+        shade.addColorStop(0, "rgba(255,255,255,.1)");
+        shade.addColorStop(.58, "rgba(10,12,35,.02)");
+        shade.addColorStop(1, "rgba(3,5,20,.62)");
+        ctx.fillStyle = shade; ctx.fillRect(p.x - r, p.y - r, r * 2, r * 2);
+        const planetIndex = planets.indexOf(p);
+        for (let i = 0; i < 7; i++) {
+          const angle = i * 2.399 + planetIndex * 1.17;
+          const distance = r * (.22 + ((i * 17 + planetIndex * 11) % 40) / 100);
+          const crater = r * (.035 + (i % 3) * .012);
+          const craterX = p.x + Math.cos(angle) * distance;
+          const craterY = p.y + Math.sin(angle) * distance;
+          ctx.beginPath(); ctx.ellipse(craterX, craterY, crater * 1.35, crater, angle * .35, 0, Math.PI * 2);
+          ctx.fillStyle = "rgba(5,8,24,.2)"; ctx.fill();
+          ctx.strokeStyle = "rgba(255,255,255,.13)"; ctx.lineWidth = 1; ctx.stroke();
+        }
+        ctx.restore();
         ctx.globalAlpha = .5;
         ctx.beginPath(); ctx.ellipse(p.x, p.y + 4, r * 1.45, r * .3, -.18, Math.PI, Math.PI * 2);
         ctx.strokeStyle = p.color; ctx.lineWidth = 3; ctx.stroke();
@@ -1171,6 +1198,10 @@
         ctx.textAlign = "center"; ctx.textBaseline = "top"; ctx.fillText(p.name, p.x, p.y + r + 27);
         ctx.fillStyle = "rgba(197,196,219,.58)"; ctx.font = "10px 'DM Mono', monospace";
         ctx.fillText(state.completed.has(planets.indexOf(p)) ? "FRAGMENT ZDOBYTY" : "NIEODKRYTY ŚWIAT", p.x, p.y + r + 46);
+        const moonAngle = time / 1800 + planetIndex * 1.7;
+        ctx.beginPath();
+        ctx.arc(p.x + Math.cos(moonAngle) * r * 1.45, p.y + 4 + Math.sin(moonAngle) * r * .3, 2.2, 0, Math.PI * 2);
+        ctx.fillStyle = "rgba(230,246,255,.88)"; ctx.shadowColor = p.color; ctx.shadowBlur = 8; ctx.fill(); ctx.shadowBlur = 0;
         ctx.restore();
       }
       function draw(time) {
@@ -1184,10 +1215,31 @@
         camera.x = Math.max(0, Math.min(world.width - viewW, ship.x - viewW / 2));
         camera.y = Math.max(0, Math.min(world.height - viewH, ship.y - viewH / 2));
         ctx.save(); ctx.scale(zoom, zoom); ctx.translate(-camera.x, -camera.y);
-        ctx.strokeStyle = "rgba(156,163,210,.035)"; ctx.lineWidth = 1;
-        for (let gx = 0; gx <= world.width; gx += 100) { ctx.beginPath(); ctx.moveTo(gx, 0); ctx.lineTo(gx, world.height); ctx.stroke(); }
-        for (let gy = 0; gy <= world.height; gy += 100) { ctx.beginPath(); ctx.moveTo(0, gy); ctx.lineTo(world.width, gy); ctx.stroke(); }
+        ctx.lineWidth = 1;
+        const firstGridX = Math.floor(camera.x / 100) * 100;
+        const firstGridY = Math.floor(camera.y / 100) * 100;
+        for (let gx = firstGridX; gx <= camera.x + viewW; gx += 100) {
+          ctx.strokeStyle = gx % 500 === 0 ? "rgba(156,163,210,.065)" : "rgba(156,163,210,.028)";
+          ctx.beginPath(); ctx.moveTo(gx, camera.y); ctx.lineTo(gx, camera.y + viewH); ctx.stroke();
+        }
+        for (let gy = firstGridY; gy <= camera.y + viewH; gy += 100) {
+          ctx.strokeStyle = gy % 500 === 0 ? "rgba(156,163,210,.065)" : "rgba(156,163,210,.028)";
+          ctx.beginPath(); ctx.moveTo(camera.x, gy); ctx.lineTo(camera.x + viewW, gy); ctx.stroke();
+        }
+        for (const cloud of nebulae) {
+          const drift = Math.sin(time / 14000 + cloud.phase) * 28;
+          const x = cloud.x + drift, y = cloud.y - drift * .55;
+          if (x + cloud.radius < camera.x || x - cloud.radius > camera.x + viewW || y + cloud.radius < camera.y || y - cloud.radius > camera.y + viewH) continue;
+          const haze = ctx.createRadialGradient(x, y, cloud.radius * .04, x, y, cloud.radius);
+          haze.addColorStop(0, `rgba(${cloud.color},${cloud.alpha})`);
+          haze.addColorStop(.38, `rgba(${cloud.color},${cloud.alpha * .62})`);
+          haze.addColorStop(.76, `rgba(${cloud.color},${cloud.alpha * .16})`);
+          haze.addColorStop(1, `rgba(${cloud.color},0)`);
+          ctx.fillStyle = haze;
+          ctx.fillRect(x - cloud.radius, y - cloud.radius, cloud.radius * 2, cloud.radius * 2);
+        }
         for (const star of stars) {
+          if (star.x < camera.x - 3 || star.x > camera.x + viewW + 3 || star.y < camera.y - 3 || star.y > camera.y + viewH + 3) continue;
           ctx.globalAlpha = star.alpha * (.7 + Math.sin(time / 750 + star.phase) * .3);
           ctx.fillStyle = "#dce8ff"; ctx.beginPath(); ctx.arc(star.x, star.y, star.size, 0, Math.PI * 2); ctx.fill();
         }
@@ -1201,7 +1253,16 @@
           ctx.shadowBlur = 0; ctx.fillStyle = "#ffb5d7"; ctx.font = "bold 56px sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText("✹", 0, 2);
           ctx.fillStyle = "#fff"; ctx.font = "600 14px 'Space Grotesk'"; ctx.fillText("STRAŻNIK PUSTKI", 0, 126); ctx.restore();
         }
+        const flightSpeed = Math.hypot(ship.vx, ship.vy);
         ctx.save(); ctx.translate(ship.x, ship.y); ctx.rotate(ship.angle);
+        if (flightSpeed > 16) {
+          const trailLength = Math.min(50, flightSpeed * .16);
+          const trail = ctx.createLinearGradient(-17, 0, -17 - trailLength, 0);
+          trail.addColorStop(0, "rgba(102,242,227,.42)");
+          trail.addColorStop(1, "rgba(102,242,227,0)");
+          ctx.beginPath(); ctx.moveTo(-17, 0); ctx.lineTo(-17 - trailLength, 0);
+          ctx.strokeStyle = trail; ctx.lineWidth = 3; ctx.lineCap = "round"; ctx.stroke();
+        }
         if (keys.has("Shift")) {
           const flameLength = 12 + Math.random() * 12;
           ctx.beginPath(); ctx.moveTo(-15, -5); ctx.lineTo(-flameLength - 15, 0); ctx.lineTo(-15, 5);
@@ -1314,6 +1375,33 @@
         }
       });
       addEventListener("keyup", e => keys.delete(e.key.length === 1 ? e.key.toLowerCase() : e.key));
+      const flightButtons = [...document.querySelectorAll("[data-flight-key]")];
+      flightButtons.forEach(button => {
+        const key = button.dataset.flightKey;
+        button.addEventListener("pointerdown", e => {
+          e.preventDefault();
+          keys.add(key);
+          button.classList.add("pressed");
+          button.setPointerCapture(e.pointerId);
+        });
+        const release = () => {
+          keys.delete(key);
+          button.classList.remove("pressed");
+        };
+        button.addEventListener("pointerup", release);
+        button.addEventListener("pointercancel", release);
+        button.addEventListener("lostpointercapture", release);
+      });
+      addEventListener("blur", () => {
+        keys.clear();
+        flightButtons.forEach(button => button.classList.remove("pressed"));
+      });
+      document.addEventListener("visibilitychange", () => {
+        if (document.hidden) {
+          keys.clear();
+          flightButtons.forEach(button => button.classList.remove("pressed"));
+        }
+      });
       document.getElementById("start-game").addEventListener("click", () => {
         state.started = true;
         closeModal();

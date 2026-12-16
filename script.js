@@ -752,7 +752,7 @@
           if (ball.vy > 0 && ball.y + ball.r >= 273 && ball.x >= playerX - ball.r && ball.x <= playerX + 60 + ball.r) {
             bounceFromPaddle(playerX, ball.x, playerX - previousPlayerX);
           }
-          if (ball.vy < 0 && ball.y < 120) cpuX += Math.max(-1.05, Math.min(1.05, ball.x - (cpuX + 30)));
+          if (ball.vy < 0 && ball.y < 120) cpuX += Math.max(-1.35, Math.min(1.35, ball.x - (cpuX + 30)));
           previousPlayerX = playerX;
           previousCpuX = cpuX;
           if (ball.y < -ball.r) { playerScore++; rally(1); }
@@ -1010,7 +1010,7 @@
         setModal(content);
         const buttons = [...document.querySelectorAll(".simon-button")];
         const info = document.getElementById("simon-info");
-        let sequence = Array.from({ length: 2 }, () => Math.floor(Math.random() * 4));
+        let sequence = Array.from({ length: 1 }, () => Math.floor(Math.random() * 4));
         let inputIndex = 0, playing = false, finished = false;
         function flash(index, duration = 340) {
           buttons[index].classList.add("active");
@@ -1030,7 +1030,7 @@
           if (sequence[inputIndex] !== index) {
             playing = true;
             info.textContent = "Pomyłka! Sekwencja zaczyna się od nowa.";
-            sequence = Array.from({ length: 2 }, () => Math.floor(Math.random() * 4));
+            sequence = Array.from({ length: 1 }, () => Math.floor(Math.random() * 4));
             scheduleGameTimeout(showSequence, 700);
             return;
           }

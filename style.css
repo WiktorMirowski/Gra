@@ -351,7 +351,7 @@
       touch-action: none;
     }
     .orbit-player, .orbit-rock { position: absolute; transform: translate(-50%, -50%); }
-    .orbit-player { color: var(--cyan); font-size: 24px; filter: drop-shadow(0 0 9px var(--cyan)); }
+    .orbit-player { color: var(--cyan); font-size: 24px; filter: drop-shadow(0 0 9px var(--cyan)); cursor: none; user-select: none; -webkit-user-select: none; }
     .orbit-rock { color: #ff8193; font-size: 19px; }
 
     .boss-arena {

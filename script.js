@@ -618,8 +618,15 @@
         const c = canvas.getContext("2d");
         const info = document.getElementById("pong-info");
         const retry = document.getElementById("pong-retry");
-        let playerX = 210, cpuX = 210, playerScore = 0, cpuScore = 0, ball, timer, ended = false;
+        let playerX = 210, previousPlayerX = 210, cpuX = 210, previousCpuX = 210, playerScore = 0, cpuScore = 0, ball, timer, ended = false;
         function rally(direction) { ball = { x: 240, y: 150, vx: (Math.random() * 2 - 1) * 2.3, vy: direction * 3.2, r: 7 }; }
+        function bounceFromPaddle(paddleX, hitX, paddleVelocity = 0, verticalDirection = -1) {
+          const hitOffset = Math.max(-1, Math.min(1, (hitX - (paddleX + 30)) / 30));
+          const angle = hitOffset * 1.08 + Math.max(-0.18, Math.min(0.18, paddleVelocity * 0.035));
+          const speed = 5.2;
+          ball.vx = Math.sin(angle) * speed;
+          ball.vy = verticalDirection * Math.cos(angle) * speed;
+        }
         function draw() {
           c.clearRect(0, 0, 480, 300);
           c.setLineDash([6, 8]); c.strokeStyle = "rgba(255,255,255,.25)"; c.beginPath(); c.moveTo(0, 150); c.lineTo(480, 150); c.stroke(); c.setLineDash([]);
@@ -636,11 +643,15 @@
         function tick() {
           ball.x += ball.vx; ball.y += ball.vy;
           if (ball.x < ball.r || ball.x > 480 - ball.r) ball.vx *= -1;
-          if (ball.vy < 0 && ball.y - ball.r <= 27 && ball.x >= cpuX - ball.r && ball.x <= cpuX + 60 + ball.r) ball.vy *= -1;
-          if (ball.vy > 0 && ball.y + ball.r >= 273 && ball.x >= playerX - ball.r && ball.x <= playerX + 60 + ball.r) {
-            ball.vy *= -1; ball.vx += ((ball.x - (playerX + 30)) / 30) * .8;
+          if (ball.vy < 0 && ball.y - ball.r <= 27 && ball.x >= cpuX - ball.r && ball.x <= cpuX + 60 + ball.r) {
+            bounceFromPaddle(cpuX, ball.x, cpuX - previousCpuX, 1);
           }
-          cpuX += Math.max(-2.2, Math.min(2.2, ball.x - (cpuX + 30)));
+          if (ball.vy > 0 && ball.y + ball.r >= 273 && ball.x >= playerX - ball.r && ball.x <= playerX + 60 + ball.r) {
+            bounceFromPaddle(playerX, ball.x, playerX - previousPlayerX);
+          }
+          if (ball.vy < 0 && ball.y < 120) cpuX += Math.max(-1.05, Math.min(1.05, ball.x - (cpuX + 30)));
+          previousPlayerX = playerX;
+          previousCpuX = cpuX;
           if (ball.y < -ball.r) { playerScore++; rally(1); }
           if (ball.y > 300 + ball.r) { cpuScore++; rally(-1); }
           info.textContent = `Ty ${playerScore} : ${cpuScore} Komputer · do 5 punktów`;
@@ -661,7 +672,7 @@
           playerX = Math.max(0, Math.min(420, playerX + (button.dataset.pongDir === "left" ? -35 : 35)));
         }));
         retry.addEventListener("click", () => {
-          playerScore = 0; cpuScore = 0; playerX = 210; cpuX = 210; ended = false; retry.hidden = true; rally(-1); draw();
+          playerScore = 0; cpuScore = 0; playerX = 210; previousPlayerX = 210; cpuX = 210; previousCpuX = 210; ended = false; retry.hidden = true; rally(-1); draw();
           timer = setInterval(tick, 20);
         });
         rally(-1); draw(); timer = setInterval(tick, 20);

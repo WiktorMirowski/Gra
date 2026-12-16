@@ -688,7 +688,7 @@
         let paddleX, ball, bricks, lives, timer, ended = false;
         function reset() {
           paddleX = 205; ball = { x: 240, y: 260, vx: 3, vy: -3.4, r: 7 }; lives = 3; ended = false; retry.hidden = true;
-          bricks = Array.from({ length: 32 }, (_, i) => ({ x: 18 + (i % 8) * 57, y: 35 + Math.floor(i / 8) * 24, alive: true }));
+          bricks = Array.from({ length: 32 }, (_, i) => ({ x: 18 + (i % 8) * 57, y: 35 + Math.floor(i / 8) * 24, width: 48, height: 16, alive: true }));
           draw();
         }
         function draw() {
@@ -707,15 +707,37 @@
           else { info.textContent = "Piłka spadła. Spróbuj ponownie!"; retry.hidden = false; }
         }
         function tick() {
+          const previousX = ball.x, previousY = ball.y;
           ball.x += ball.vx; ball.y += ball.vy;
-          if (ball.x < ball.r || ball.x > 480 - ball.r) ball.vx *= -1;
-          if (ball.y < ball.r) ball.vy *= -1;
+          if (ball.x < ball.r || ball.x > 480 - ball.r) {
+            ball.x = Math.max(ball.r, Math.min(480 - ball.r, ball.x));
+            ball.vx *= -1;
+          }
+          if (ball.y < ball.r) { ball.y = ball.r; ball.vy = Math.abs(ball.vy); }
           if (ball.vy > 0 && ball.y + ball.r >= 294 && ball.x >= paddleX - ball.r && ball.x <= paddleX + 70 + ball.r) {
             ball.vy = -Math.abs(ball.vy); ball.vx += ((ball.x - (paddleX + 35)) / 35) * .65;
           }
           for (const brick of bricks) {
-            if (!brick.alive || ball.x < brick.x || ball.x > brick.x + 48 || ball.y < brick.y || ball.y > brick.y + 16) continue;
-            brick.alive = false; ball.vy *= -1; break;
+            if (!brick.alive) continue;
+            const closestX = Math.max(brick.x, Math.min(ball.x, brick.x + brick.width));
+            const closestY = Math.max(brick.y, Math.min(ball.y, brick.y + brick.height));
+            const dx = ball.x - closestX, dy = ball.y - closestY;
+            if (dx * dx + dy * dy > ball.r * ball.r) continue;
+            brick.alive = false;
+            const hitFromAbove = previousY <= brick.y && ball.vy > 0;
+            const hitFromBelow = previousY >= brick.y + brick.height && ball.vy < 0;
+            const hitFromLeft = previousX <= brick.x && ball.vx > 0;
+            const hitFromRight = previousX >= brick.x + brick.width && ball.vx < 0;
+            if ((hitFromAbove || hitFromBelow) && (!hitFromLeft && !hitFromRight || Math.abs(ball.vy) >= Math.abs(ball.vx))) {
+              ball.vy *= -1;
+            } else if (hitFromLeft || hitFromRight) {
+              ball.vx *= -1;
+            } else if (ball.r - Math.abs(dx) < ball.r - Math.abs(dy)) {
+              ball.vx *= -1;
+            } else {
+              ball.vy *= -1;
+            }
+            break;
           }
           if (ball.y > 320) {
             lives--;

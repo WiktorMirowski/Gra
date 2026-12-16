@@ -741,10 +741,10 @@
         const c = canvas.getContext("2d");
         const info = document.getElementById("invaders-info");
         const retry = document.getElementById("invaders-retry");
-        let aliens, shots, playerX, direction, stepTick, cooldown, timer, ended = false;
+        let aliens, shots, playerX, direction, stepTick, cooldown, timer, lives, ended = false;
         function reset() {
           aliens = Array.from({ length: 24 }, (_, i) => ({ x: 55 + i % 8 * 48, y: 42 + Math.floor(i / 8) * 36, alive: true }));
-          shots = []; playerX = 240; direction = 1; stepTick = 0; cooldown = 0; ended = false; retry.hidden = true; draw();
+          shots = []; playerX = 240; direction = 1; stepTick = 0; cooldown = 0; lives = 3; ended = false; retry.hidden = true; draw();
         }
         function draw() {
           c.clearRect(0, 0, 480, 320);
@@ -755,7 +755,7 @@
           }
           c.fillStyle = "#ffe36e";
           for (const shot of shots) c.fillRect(shot.x - 2, shot.y - 8, 4, 12);
-          info.textContent = `Najeźdźcy: ${aliens.filter(alien => alien.alive).length} / ${aliens.length}`;
+          info.textContent = `Najeźdźcy: ${aliens.filter(alien => alien.alive).length} / ${aliens.length} · Osłony: ${"♥".repeat(lives)}${"♡".repeat(3 - lives)}`;
         }
         function finish(won) {
           ended = true; clearInterval(timer); timer = null;
@@ -769,15 +769,24 @@
           if (keys.has(" ") && cooldown <= 0) { shots.push({ x: playerX, y: 285 }); cooldown = 9; }
           cooldown--;
           stepTick++;
-          if (stepTick % 9 === 0) {
+          if (stepTick % 18 === 0) {
             const alive = aliens.filter(alien => alien.alive);
             if (alive.some(alien => alien.x > 455 || alien.x < 25)) {
               direction *= -1;
-              for (const alien of alive) alien.y += 14;
+              for (const alien of alive) alien.y += 10;
             } else {
-              for (const alien of alive) alien.x += direction * 8;
+              for (const alien of alive) alien.x += direction * 6;
             }
-            if (alive.some(alien => alien.y >= 260)) { draw(); finish(false); return; }
+            if (alive.some(alien => alien.y >= 260)) {
+              lives--;
+              if (lives <= 0) { draw(); finish(false); return; }
+              aliens.forEach((alien, i) => {
+                if (alien.alive) alien.y = Math.max(42 + Math.floor(i / 8) * 36, alien.y - 100);
+              });
+              direction *= -1;
+              stepTick = 0;
+              shots = [];
+            }
           }
           for (const shot of shots) {
             shot.y -= 9;
